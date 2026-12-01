@@ -1380,7 +1380,7 @@ record of that arbitration.
 
 **Nothing is loaded from this repository.** It used to write a standardized table and a `.load.sql`
 beside it, built before review. Ingestion builds the AI search's table itself
-(`waste_data_ingestion_pipeline` #261), from `accepted_values.csv` once #261 is reworked for it.
+(`waste_data_ingestion_pipeline` #261), from each run's `accepted_values.csv`.
 Arbitrating a run again deletes the `std_facility_tbl_ai_search_<run_id>.csv` and `.load.sql` an
 earlier arbitration left in its folder, as above.
 
@@ -1627,8 +1627,8 @@ workbook doesn't have. Without a SharePoint folder, arbitrating again overwrites
 workbook, decisions and all, so keep a copy of a reviewed workbook and pass it with `--workbook`.
 
 A workbook from before Site_Review has a Review_Queue tab instead, and `accept-reviews` says it
-can't read it. Batch 1's reviewed Review_Queue is for a one-off conversion script (build step 5 of
-[the approve-sources plan](docs/plans/2026-10-21-approve-sources-site-by-site.md), not built yet).
+can't read it. Batch 1's is converted by a one-off script instead
+([Converting batch 1](#converting-batch-1-to-accepted_valuescsv)).
 
 ### 6. Other tabs
 
@@ -1728,8 +1728,8 @@ URL, title and publisher there.
 
 Batch 1 ran on 6 Oct 2026, before facilities had a permanent ID. Its `site_id`s are
 `internal_facility_id`s, which every consolidation rebuild renumbered, so they no longer name a
-facility. The raw load in RMI/waste_data_ingestion_pipeline#261 reads `site_id` as a `wastemap_id`,
-so batch 1 can't be pinned there until its files are re-keyed. `scripts/relabel_to_wastemap_id.py`
+facility. Ingestion (RMI/waste_data_ingestion_pipeline#261) reads `site_id` as a `wastemap_id`, so
+batch 1 can't be converted and loaded until its files are re-keyed. `scripts/relabel_to_wastemap_id.py`
 writes re-keyed copies into a new folder. It never edits the originals.
 
 **How an old ID finds its wastemap_id.** The run's own `consolidation_snapshot/` keeps the crosswalk
@@ -1761,7 +1761,7 @@ records behind it and the files and tabs it appears in.
   re-keying it again would read its wastemap_ids as old IDs.
 
 Nothing else changes. The script reads both copies back and stops if anything but the IDs
-differs. It also stops early if either file has columns the raw load would refuse.
+differs. It also stops early if either file has columns the batch 1 conversion would refuse.
 `winning_evidence_id` keeps the old ID inside it (`WAIEV-1081-…`), because it points into batch 1's
 `evidence.csv`, which isn't re-keyed. The workbook copy is for loading only. Formulas are saved as
 their values, and some Excel-only formatting may be dropped, so SMEs keep working in the SharePoint
@@ -1794,9 +1794,9 @@ Unzip the run folder somewhere **outside OneDrive**, such as `~/Developer/ai-sea
    named `<run_id>_review.xlsx`, whatever the download was called. `--out-dir` must not already
    hold a copy.
 
-3. Hand `resolved.csv` and `batch1_review.xlsx` from the output folder to whoever takes the ingestion
-   snapshot (`source_to_blob_raw_ai_search.py` in #261 reads them from `DATA_DIR/ai_search/batch1/`).
-   Send `relabel_report.csv` with them for the record.
+3. Convert the output folder's `resolved.csv` and `batch1_review.xlsx` to `accepted_values.csv`
+   ([Converting batch 1](#converting-batch-1-to-accepted_valuescsv)). Keep `relabel_report.csv` with
+   them for the record.
 
 It exits 0 when it has written the copies (or a dry run maps every ID cleanly), 1 when it stopped,
 and 2 when it couldn't read the database.
@@ -1816,6 +1816,40 @@ GROUP BY consolidation_run_id ORDER BY created DESC NULLS LAST LIMIT 1;
 -- In psql, with that entity_linkage_run_id
 \copy (SELECT wastemap_id, data_source, facility_id, entity_linkage_run_id FROM entity_linkage.crosswalk WHERE entity_linkage_run_id = '<id>') TO 'crosswalk.csv' CSV HEADER
 ```
+
+## Converting batch 1 to accepted_values.csv
+
+Batch 1 ran before `accept-reviews`, so it left `resolved.csv` and a Review_Queue instead of
+`accepted_values.csv`. `scripts/convert_batch1_to_accepted_values.py` writes the file `accept-reviews`
+would have, from the re-keyed copies, so ingestion loads batch 1 the way it loads every later run.
+Only the values that load are written. A rejected value stays in the workbook and never reaches
+ingestion:
+
+| From | Row | Value written | `approved_by` |
+|---|---|---|---|
+| `resolved.csv` | Auto-validated, confirming, filling or overriding our value | `resolved_value` | `auto` |
+| Review_Queue | Validated | `corrected_value` if the SME typed one, else `resolved_value` | the reviewer |
+| Review_Queue | Rejected, with a `corrected_value` | `corrected_value` | the reviewer |
+| Review_Queue | Rejected without one, Needs review, or blank | nothing | |
+
+- Found names and coordinates (`found_facility_name`, `found_latitude`, `found_longitude`) are left
+  out, as later runs never send them, and so is a correction written as a coordinates note.
+- A value's year is its `value_date`'s (1950 to 2026), else 2026, the year batch 1 ran, with
+  `is_year_exact` saying which. A correction of a value rejected as 'Outdated' goes in 2026.
+- Batch 1 has no site-source pairs, so `review_id` names the row a value came from, such as
+  `resolved.csv line 17` or `Review_Queue row 245`.
+- It stops, naming the rows, on a decision other than Validated, Rejected or Needs review, a
+  one-choice answer the database doesn't list, a value with no `site_id`, and two values for one
+  site, attribute and year. It refuses a workbook whose Run_Config doesn't say it was re-keyed.
+
+```bash
+uv run python scripts/convert_batch1_to_accepted_values.py ~/Developer/ai-search-runs/batch1-wastemap-id
+```
+
+It writes `accepted_values.csv` into that folder (or `--out-dir`) and prints how many values it
+wrote. Batch 1's SMEs' workbook, re-keyed on 6 November 2026, gives 4,775 values for 1,061 sites:
+2,686 from `resolved.csv` and 2,089 from Review_Queue. Put it in the ingestion repository's
+`DATA_DIR/ai_search/batch1/` and snapshot it like any run's.
 
 ## Reverse Geocoding
 

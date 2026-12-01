@@ -3,7 +3,7 @@
 Runs from before RMI/waste_data_ingestion_pipeline#196 - batch 1 is the only one - used
 `internal_facility_id` as every output's `site_id`. Each consolidation rebuild renumbered it, so
 those IDs no longer name a facility. A facility's permanent ID is now its `wastemap_id`, and the
-ingestion pipeline's raw load (RMI/waste_data_ingestion_pipeline#261) reads `site_id` as one.
+ingestion pipeline (RMI/waste_data_ingestion_pipeline#261) reads `site_id` as one.
 
 The bridge is the source records. The run's own snapshot (consolidation_snapshot/, WP-548) holds
 the crosswalk it searched against, which maps each old ID to its (data_source, facility_id)
@@ -21,7 +21,7 @@ Any of the last three stops the relabel, and only the report is written: choosin
 them is a judgement, not a lookup. An ID whose records all point at one wastemap_id is re-keyed even
 when some of them are no longer linked, and the report lists it.
 
-Only resolved.csv and the review workbook are rewritten - the two files the raw load reads - and
+Only resolved.csv and the review workbook are rewritten - the two files batch1_accepted.py converts - and
 only into a new folder, never over the originals. Nothing changes but the IDs, which is checked by
 reading the copies back. The workbook's Run_Config tab gains two rows saying what was done.
 """
@@ -54,8 +54,8 @@ RESOLVED_ID_COLUMNS = (SITE_ID, "internal_facility_id")
 REVIEW_QUEUE_SHEET = "Review_Queue"
 RUN_CONFIG_SHEET = "Run_Config"
 RUN_CONFIG_HEADERS = ["setting", "value"]
-# Batch 1's raw load (blob_to_db_raw_ai_search_batch1.py in RMI/waste_data_ingestion_pipeline#261)
-# takes batch 1's columns exactly: RESOLVED_HEADERS, and REVIEW_QUEUE_HEADERS on Review_Queue.
+# Batch 1's conversion to accepted_values.csv (batch1_accepted.py) takes batch 1's columns exactly:
+# RESOLVED_HEADERS, and REVIEW_QUEUE_HEADERS on Review_Queue.
 
 # The Run_Config rows a relabel adds. Finding the first already there means the workbook has been
 # relabelled, and relabelling it again would read wastemap_ids as old IDs.
@@ -371,8 +371,8 @@ def _unnamed_columns_with_values(sheet) -> list[int]:
 
 
 def check_layout(resolved_header: list[str], workbook) -> None:
-    """Stop unless the files have exactly the columns the raw load accepts, so a mismatch shows up
-    here rather than at load time."""
+    """Stop unless the files have exactly the columns batch 1's conversion (batch1_accepted.py)
+    accepts, so a mismatch shows up here rather than once the copies are converted."""
     problems = []
 
     def compare(name: str, actual: list[str], expected: set[str], optional: set[str] = frozenset()) -> None:
@@ -397,8 +397,8 @@ def check_layout(resolved_header: list[str], workbook) -> None:
             problems.append(f"{name}: values under columns with no header (columns {unnamed})")
     if problems:
         raise RelabelError(
-            "The files don't have the columns the raw load (blob_to_db_raw_ai_search_batch1.py) expects, so "
-            "they would not load even once re-keyed. " + " | ".join(problems)
+            "The files don't have the columns batch 1's conversion (batch1_accepted.py) expects, so "
+            "they would not convert even once re-keyed. " + " | ".join(problems)
         )
 
 
@@ -517,7 +517,7 @@ def verify_copies(
     id_map: Mapping[str, str],
     provenance: list[tuple[str, str]],
 ) -> None:
-    """Read the copies back as the raw load would, and check nothing but the IDs changed."""
+    """Read the copies back as batch1_accepted.py would, and check nothing but the IDs changed."""
     import openpyxl
 
     problems = []
@@ -588,8 +588,8 @@ def relabel_run(
     if out_dir in (run_dir, workbook_path.parent):
         raise RelabelError(f"Write the copies to a folder of their own, not {out_dir}, which holds the originals.")
 
-    # Formulas are read as their last calculated values - what the raw load reads - so the copy
-    # holds values. data_only=False would keep the formulas but lose the values pandas reads.
+    # Formulas are read as their last calculated values - what batch1_accepted.py reads - so the copy
+    # holds values. data_only=False would keep the formulas but lose the values it reads.
     workbook = openpyxl.load_workbook(workbook_path, data_only=True)
     resolved_header, resolved_rows = read_resolved(resolved_path)
     check_layout(resolved_header, workbook)

@@ -660,7 +660,7 @@ Tests mirror the split: `test_search.py` and `test_arbitrate.py`.
 |---|---|---|
 | `<run>_review.xlsx` → **Site_Review** | One row per site–source pair still to check: Tier 3–5, or Tier 1–2 with an exception, grouped by our site (F41) | **The SME. This is the worklist.** `accept-reviews` reads the decisions from it. |
 | `found_values.csv` | One row per site, year, source and attribute, with its status: auto-approved, SME review or not used (F41) | Anyone asking why a value was or wasn't loaded |
-| `accepted_values.csv` | One value per site, attribute and, for a yearly attribute, year, written by `accept-reviews` (F41) | Ingestion (#261, once reworked for it) |
+| `accepted_values.csv` | One value per site, attribute and, for a yearly attribute, year, written by `accept-reviews` (F41) | Ingestion (#261); batch 1's is converted from its own files (`scripts/convert_batch1_to_accepted_values.py`) |
 | `sources.csv` | One row per unique URL | Source audit, tier drift monitoring |
 | `sites_to_retry.csv` | Sites whose search tool failed | Re-run these; not "no data" |
 | `new_facility_candidates.csv` | One row per source SMEs mark New site (F41) | The ingestion team |

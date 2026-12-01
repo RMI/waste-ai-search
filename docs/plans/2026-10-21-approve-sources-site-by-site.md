@@ -1,7 +1,8 @@
 # AI search: SMEs approve sources site by site, and Tier 1–2 values are approved automatically
 
 **Status:** built, 21 October 2026: build steps 1–4 and 7, on stacked local branches, not yet
-merged. Steps 5 (batch 1 conversion) and 6 (ingestion #261 rework) are not built. See
+merged. Step 5 (batch 1 conversion) was built on 1 December 2026, and step 6 (ingestion #261
+rework) with it. See
 [As built](#as-built). This replaces the matching and review parts of
 [2026-10-20-match-sources-by-location.md](2026-10-20-match-sources-by-location.md) (PR #27). Its
 approval rules were replaced on 26 October by
@@ -218,8 +219,8 @@ New PRs, stacked on `source-coordinates`:
 | 2. Sorting: `found_values.csv`, auto-approval, years; matcher removed | `sort-found-values` |
 | 3. The `Site_Review` tab | `site-review-tab` |
 | 4. `accept-reviews` and `accepted_values.csv` | `accept-reviews` |
-| 5. Batch 1 conversion | Not built |
-| 6. Ingestion #261 rework | Not built (ingestion's repository) |
+| 5. Batch 1 conversion | `WP-552-batch1-becomes-accepted-values` |
+| 6. Ingestion #261 rework | `WP-552-ai-search-loads-through-raw-data` (ingestion's repository) |
 | 7. Docs: README, design doc F41, this status | `source-review-docs` |
 
 Each branch is cut from the one before. The first is cut from `approve-sources-site-by-site` (this plan, PR #36), which sits on `source-coordinates`.
