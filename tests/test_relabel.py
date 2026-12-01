@@ -320,7 +320,7 @@ def test_numeric_site_id_cells_stay_numeric(tmp_path):
 
 def test_the_smes_copy_is_re_keyed_with_its_stray_tab_and_spaces(tmp_path):
     """The SMEs' copy of batch 1's workbook has a tab after validation_status and spaces typed past
-    its last header. The raw load tidies both, so they don't stop the re-key, and they are kept."""
+    its last header. Batch 1's conversion tidies both, so they don't stop the re-key, and they are kept."""
     run_dir = make_run(tmp_path)
     workbook = load_workbook(run_dir / f"{RUN_ID}_review.xlsx")
     sheet = workbook["Review_Queue"]
@@ -338,7 +338,7 @@ def test_the_smes_copy_is_re_keyed_with_its_stray_tab_and_spaces(tmp_path):
 
 
 def test_corrected_value_date_stops_it(tmp_path):
-    """Batch 1's raw load takes batch 1's columns exactly; corrected_value_date came later."""
+    """Batch 1's conversion takes batch 1's columns exactly; corrected_value_date came later."""
     run_dir = make_run(tmp_path, extra_queue_column="corrected_value_date")
 
     with pytest.raises(RelabelError, match=r"unexpected \['corrected_value_date'\]"):

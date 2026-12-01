@@ -98,7 +98,7 @@ Run the day after batch 3 to see what was being missed. They cost about $17 of s
 
 1. **Get the ingestion PRs reviewed.** Nothing from any batch reaches the database until
    [#261](https://github.com/RMI/waste_data_ingestion_pipeline/pull/261) (raw tables and transforms,
-   batch 1 and `accepted_values.csv`),
+   `accepted_values.csv`, batch 1's included),
    [#264](https://github.com/RMI/waste_data_ingestion_pipeline/pull/264) (entity linkage and
    consolidation) and [#266](https://github.com/RMI/waste_data_ingestion_pipeline/pull/266) (status
    years) are reviewed and merged. All three are still drafts.
@@ -106,8 +106,8 @@ Run the day after batch 3 to see what was being missed. They cost about $17 of s
    - Re-key its files to `wastemap_id`: `scripts/relabel_to_wastemap_id.py <batch 1's run folder>
      --from-db --workbook <the SMEs' finished workbook>`, on the VPN, from
      [#26](https://github.com/RMI/waste-ai-search/pull/26). This Mac has no database login.
-   - Snapshot the two re-keyed files in the ingestion repository and pin the snapshot's date
-     (`BATCH1_SNAPSHOT_DATE`).
+   - Convert them to `accepted_values.csv` with `scripts/convert_batch1_to_accepted_values.py`,
+     then snapshot that in the ingestion repository and pin it in `AI_SEARCH_SNAPSHOTS`, like any run.
    - Ask batch 1's SMEs about the names it found, which are left out for now. 634 of the 635 in its
      review queue differ from our name. They validated 261, rejected 229 and left 142 undecided, for
      example "Resource Recovery Centre" → "Lobster Creek Resource Recovery Centre". The 89 in
