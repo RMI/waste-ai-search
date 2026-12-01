@@ -122,14 +122,25 @@ def test_a_validation_with_no_reviewer_named_is_approved_by_an_sme():
 
 
 # --- values ----------------------------------------------------------------------------------------
+def test_a_correction_is_read_as_accept_reviews_reads_one():
+    assert only(queue=[queue_row(attribute_name="facility_status", corrected_value="Closed")])["value"] == "Inactive"
+    assert only(queue=[queue_row(attribute_name="has_flare", corrected_value="Yes")])["value"] == "TRUE"
+    assert only(queue=[queue_row(attribute_name="annual_incoming_waste_metric_tonnes", corrected_value="120,000")])["value"] == "120000"
+
+
+def test_a_correction_that_cant_be_read_stops_naming_the_row():
+    with pytest.raises(ConversionError, match=r"Review_Queue row 2: corrected_value 'about half' can't be read"):
+        convert([], [queue_row(attribute_name="annual_incoming_waste_metric_tonnes", corrected_value="about half")])
+
+
 def test_one_choice_answers_are_spelled_as_the_database_lists_them():
     value = only(queue=[queue_row(attribute_name="facility_type", corrected_value="Transfer station")])
     assert value["value"] == "Transfer Station"
 
 
 def test_a_one_choice_answer_the_database_doesnt_list_stops():
-    with pytest.raises(ConversionError, match=r"Review_Queue row 2: facility_type 'Quarry'"):
-        convert([], [queue_row(attribute_name="facility_type", corrected_value="Quarry")])
+    with pytest.raises(ConversionError, match=r"resolved.csv line 2: facility_type 'Quarry'"):
+        convert([resolved_row(attribute_name="facility_type", resolved_value="Quarry")], [])
 
 
 def test_a_value_with_no_site_id_stops():
@@ -229,6 +240,25 @@ def test_something_written_under_no_header_stops(tmp_path):
 def test_a_review_queue_with_other_columns_stops(tmp_path):
     write_workbook(tmp_path / "batch1_review.xlsx", [queue_row()], header=[*REVIEW_QUEUE_HEADERS, "corrected_value_date"])
     with pytest.raises(ConversionError, match=r"unexpected \['corrected_value_date'\]"):
+        read_workbook(tmp_path / "batch1_review.xlsx")
+
+
+def test_a_repeated_column_stops(tmp_path):
+    write_workbook(tmp_path / "batch1_review.xlsx", [queue_row()], header=[*REVIEW_QUEUE_HEADERS, "site_id"])
+    with pytest.raises(ConversionError, match=r"repeated \['site_id'\]"):
+        read_workbook(tmp_path / "batch1_review.xlsx")
+
+
+@pytest.mark.parametrize("tab, message", [("Run_Config", "Re-key it"), ("Review_Queue", "no Review_Queue tab")])
+def test_a_workbook_missing_a_tab_stops(tmp_path, tab, message):
+    write_workbook(tmp_path / "batch1_review.xlsx", [queue_row()])
+    from openpyxl import load_workbook
+
+    workbook = load_workbook(tmp_path / "batch1_review.xlsx")
+    workbook.create_sheet("Leads")
+    del workbook[tab]
+    workbook.save(tmp_path / "batch1_review.xlsx")
+    with pytest.raises(ConversionError, match=message):
         read_workbook(tmp_path / "batch1_review.xlsx")
 
 

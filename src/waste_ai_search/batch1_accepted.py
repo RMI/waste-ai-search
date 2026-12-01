@@ -26,8 +26,11 @@ Any other validation_status stops the conversion, naming the row.
   at 2026, the year batch 1 ran (arbitration.value_year); is_year_exact says which, as accept-reviews
   writes it. A correction of a value rejected as 'Outdated' is newer than its source, so it loads at
   2026, not exact.
+- **Corrections** are read as accept-reviews reads an SME's (accept_reviews.corrected_as_held):
+  converted, mapped and range-checked like the search's own values, so 'Closed' is 'Inactive' and
+  'Yes' is 'TRUE'. One that can't be read stops the conversion, naming the row.
 - **One-choice answers** (facility_status, facility_type, waste_depth) are spelled as the database
-  lists them, whatever case an SME typed them in ('Transfer station'). An answer that isn't one stops
+  lists them, whatever case they were typed in ('Transfer station'). An answer that isn't one stops
   the conversion.
 - **review_id.** Batch 1 has no site-source pairs, so each value's review_id names the row it came
   from: 'resolved.csv line 17' or 'Review_Queue row 245', numbered as a text editor and Excel number
@@ -46,7 +49,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
-from .accept_reviews import ACCEPTED_VALUES_FILE, AUTO, SME, _text
+from .accept_reviews import ACCEPTED_VALUES_FILE, AUTO, SME, _text, corrected_as_held
 from .arbitration import decision_key, is_year_exact, value_year
 from .db_enums import FACILITY_STATUS_VALUES, WASTE_DEPTH_VALUES
 from .input_loader import write_csv_records
@@ -151,7 +154,8 @@ def from_review_queue(rows: list[dict[str, str]]) -> list[dict[str, str]]:
 
     An SME's corrected_value is the right value whether they validated the row or rejected the
     search's answer, so it wins wherever it is given; a rejection without one loads nothing. A
-    correction keeps the date of the value it corrects, unless the SME rejected that as outdated.
+    correction is read as accept-reviews reads one, and keeps the date of the value it corrects,
+    unless the SME rejected that as outdated.
     """
     values = []
     for number, row in enumerate(rows, start=2):
@@ -163,8 +167,11 @@ def from_review_queue(rows: list[dict[str, str]]) -> list[dict[str, str]]:
         if COORDINATES_NOTE.match(corrected):
             corrected = ""
         if corrected:
+            held, problem = corrected_as_held(row["attribute_name"], corrected)
+            if problem:
+                raise ConversionError(f"{review_id}: corrected_value {corrected!r} can't be read: {problem}")
             outdated = row["rejection_reason"].casefold() == OUTDATED
-            value, value_date = corrected, "" if outdated else row["value_date"]
+            value, value_date = held, "" if outdated else row["value_date"]
         elif decision == VALIDATED:
             value, value_date = row["resolved_value"], row["value_date"]
         else:
@@ -217,14 +224,18 @@ def read_resolved(path: Path) -> list[dict[str, str]]:
 def _sheet_rows(sheet, expected: list[str]) -> list[dict[str, str]]:
     """A sheet's rows by header, each cell as text. A header is read without the spaces or tabs
     around it (the SMEs' copy has a tab after validation_status). A column with no header is skipped
-    if it is empty and stops the conversion if anything is written in it; a missing or unexpected
-    column stops it, as relabel.check_layout does."""
+    if it is empty and stops the conversion if anything is written in it; a missing, unexpected or
+    repeated column stops it, as relabel.check_layout does."""
     rows = sheet.iter_rows(values_only=True)
     header = [_text(cell) for cell in next(rows, ())]
     missing = [column for column in expected if column not in header]
     unexpected = [column for column in header if column and column not in expected]
-    if missing or unexpected:
-        raise ConversionError(f"The {sheet.title} tab's columns differ from batch 1's: missing {missing}, unexpected {unexpected}.")
+    repeated = sorted({column for column in header if column and header.count(column) > 1})
+    if missing or unexpected or repeated:
+        raise ConversionError(
+            f"The {sheet.title} tab's columns differ from batch 1's: missing {missing}, unexpected {unexpected}, "
+            f"repeated {repeated}."
+        )
     records = []
     for number, cells in enumerate(rows, start=2):
         texts = [_text(cell) for cell in cells]
@@ -249,6 +260,13 @@ def read_workbook(path: Path) -> list[dict[str, str]]:
 
     workbook = openpyxl.load_workbook(path, read_only=True, data_only=True)
     try:
+        if RUN_CONFIG_SHEET not in workbook.sheetnames:
+            raise ConversionError(
+                f"{path.name} has no {RUN_CONFIG_SHEET} tab, so nothing says it was re-keyed to wastemap_id. "
+                "Re-key it with scripts/relabel_to_wastemap_id.py first."
+            )
+        if REVIEW_QUEUE_SHEET not in workbook.sheetnames:
+            raise ConversionError(f"{path.name} has no {REVIEW_QUEUE_SHEET} tab: it isn't batch 1's review workbook.")
         settings = {
             _text(row[0]): _text(row[1] if len(row) > 1 else None)
             for row in workbook[RUN_CONFIG_SHEET].iter_rows(min_row=2, values_only=True)
