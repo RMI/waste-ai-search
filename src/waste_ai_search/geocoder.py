@@ -24,13 +24,12 @@ def coord_key(latitude: Any, longitude: Any) -> str:
 
 
 def _same_point(key: str, other: str) -> bool:
-    """Whether two coord keys are within SAME_POINT_KM; a record with no point is taken as the site's."""
-    if not other:
-        return True
+    """Whether two coord keys are within SAME_POINT_KM. A cached record with no point, or one that
+    can't be read, can't show it was looked up here, so it isn't taken as the site's."""
     try:
         (lat1, lon1), (lat2, lon2) = (tuple(float(part) for part in k.split(",")) for k in (key, other))
     except ValueError:
-        return True
+        return False
     return haversine_km(lat1, lon1, lat2, lon2) <= SAME_POINT_KM
 
 

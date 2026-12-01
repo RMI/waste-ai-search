@@ -101,6 +101,17 @@ def test_a_cached_place_under_the_same_id_elsewhere_is_not_this_sites(tmp_path):
     assert geocoder.asked[-1] == (48.24107, 7.78414)
 
 
+def test_a_cached_place_under_the_sites_id_with_no_point_or_a_bad_one_is_not_this_sites():
+    """A record that can't show where it was looked up proves nothing about this site. Only a site
+    with no point of its own takes the place under its id on trust."""
+    place = {"site_id": "7882", "municipality": "Tanlajás", "admin1": "San Luis Potosí"}
+    german = site("7882", country_iso3="DEU", latitude="48.241072", longitude="7.784136")
+    for point in ("", "not a point", "21.66453", "21.66453,-98.87919,0"):
+        cache = {"site:7882": {**place, "coord_key": point}}
+        assert lookup_geocode(german, cache) is None, point
+        assert lookup_geocode(site("7882", latitude="", longitude=""), cache)["municipality"] == "Tanlajás"
+
+
 def test_a_site_whose_seed_has_its_place_is_not_looked_up(tmp_path):
     geocoder = Places()
     look_up_places([site(municipality="Brasília", admin1="DF")], tmp_path / "cache.jsonl", geocoder)
