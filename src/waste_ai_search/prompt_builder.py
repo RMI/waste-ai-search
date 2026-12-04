@@ -471,10 +471,15 @@ def build_site_prompt(
     # PDF, and none printed decimal coordinates, yet the agents spent searches of their six on both:
     # Terra searched English names at 43 of 50 sites, and Sol ran out of budget "before a separate
     # English-name query". So a Spanish-language site is searched in Spanish, and our coordinates
-    # only check a source's place. That is every 'es' site, Spain's 249 (batch 5) and Latin
-    # America's 191 (the last batch) included, though only Mexico was measured. Other languages
-    # keep searching in English until their batches are measured.
-    spanish = language.lower() == "es"
+    # only check a source's place: Mexico's, and Latin America's 191 (the last batch), though only
+    # Mexico was measured. Not Spain's (batch 5) or another EU country's: EU documents and
+    # registers about their landfills are often in English, so they search in English too, until a
+    # practice run counts how many of the pages they cite are. Other languages keep searching in
+    # English until their batches are measured.
+    spanish = (
+        language.lower() == "es"
+        and normalize_scalar(site.get("country_iso3")).upper() not in LANDFILL_DIRECTIVE_ISO3
+    )
     coordinates_for = "checking places" if spanish else "searching"
     if spanish:
         search_how = (

@@ -159,6 +159,64 @@ def test_german_russian_and_turkish_units_are_read(attribute, value, unit, expec
     assert (result.value, result.warning) == (expected, "")
 
 
+@pytest.mark.parametrize(
+    ("attribute", "value", "unit", "expected"),
+    [
+        # Batch 5, Polish: Mg is the tonne in Polish registers too; "ton" beside Polish words is metric.
+        ("annual_incoming_waste_metric_tonnes", "45 000", "Mg/rok", "45000"),
+        ("annual_incoming_waste_metric_tonnes", "120", "tys. Mg/rok", "120000"),
+        ("annual_incoming_waste_metric_tonnes", "15", "tysięcy ton rocznie", "15000"),
+        ("annual_incoming_waste_metric_tonnes", "300", "ton na dobę", "109500"),
+        ("waste_in_place_metric_tonnes", "1,2", "mln ton", "1200000"),
+        ("waste_in_place_metric_tonnes", "2", "miliony ton", "2000000"),
+        ("waste_in_place_metric_tonnes", "850", "tony", "850"),
+        ("area_square_meters", "12,5", "hektarów", "125000"),
+        ("area_square_meters", "45 000", "metrów kwadratowych", "45000"),
+        # Chinese: 万 is ten thousand and 亿 a hundred million; 亩, the mu, a fifteenth of a hectare.
+        ("annual_incoming_waste_metric_tonnes", "1000", "吨/日", "365000"),
+        ("annual_incoming_waste_metric_tonnes", "1000", "吨每天", "365000"),
+        ("annual_incoming_waste_metric_tonnes", "36.5", "万吨/年", "365000"),
+        ("waste_in_place_metric_tonnes", "500", "万吨", "5000000"),
+        ("waste_in_place_metric_tonnes", "1.2", "亿吨", "120000000"),
+        ("area_square_meters", "30", "公顷", "300000"),
+        ("area_square_meters", "120", "亩", "80000"),
+        ("area_square_meters", "12", "万平方米", "120000"),
+        ("area_square_meters", "45000", "平方米", "45000"),
+        # Indonesian
+        ("annual_incoming_waste_metric_tonnes", "500", "ton/hari", "182500"),
+        ("annual_incoming_waste_metric_tonnes", "500", "ton per hari", "182500"),
+        ("annual_incoming_waste_metric_tonnes", "120", "ribu ton per tahun", "120000"),
+        ("waste_in_place_metric_tonnes", "1,5", "juta ton", "1500000"),
+        ("area_square_meters", "46", "hektar", "460000"),
+        ("area_square_meters", "1200", "meter persegi", "1200"),
+        # Italian shorthand and Catalan
+        ("area_square_meters", "45000", "mq", "45000"),
+        ("area_square_meters", "45000", "metri quadri", "45000"),
+        ("waste_in_place_metric_tonnes", "2", "mln di tonnellate", "2000000"),
+        ("annual_incoming_waste_metric_tonnes", "80000", "tonn./anno", "80000"),
+        ("annual_incoming_waste_metric_tonnes", "80000", "tones/any", "80000"),
+        ("area_square_meters", "12", "hectàrees", "120000"),
+        ("area_square_meters", "5000", "metres quadrats", "5000"),
+    ],
+)
+def test_polish_chinese_indonesian_italian_and_catalan_units_are_read(attribute, value, unit, expected):
+    result = convert_attribute_value(attribute, value, unit)
+    assert (result.value, result.warning) == (expected, "")
+
+
+@pytest.mark.parametrize(
+    ("unit", "expected_warning"),
+    [
+        # English tons stay ambiguous: the new words don't make an English unit foreign.
+        ("tons per year", "Ambiguous unit"),
+        ("million tons", "Ambiguous unit"),
+        ("tons per annum", "Ambiguous unit"),
+    ],
+)
+def test_english_tons_stay_ambiguous_beside_the_batch_5_words(unit, expected_warning):
+    assert convert_attribute_value("annual_incoming_waste_metric_tonnes", "100", unit).warning.startswith(expected_warning)
+
+
 def test_a_unit_in_cyrillic_is_a_unit_not_none():
     """Read as no unit, 12 га (hectares) loaded as 12 square metres, and a volume in млн м3 as
     tonnes. An unread Cyrillic unit is refused, like any unsupported unit."""

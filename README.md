@@ -933,6 +933,41 @@ AZURE_AI_AGENT_NAME=waste-ai-search-gpt-5-6-terra uv run waste-ai-search run \
   copy `outputs/runs/batch4-seed` to `outputs/runs/batch4` to use the 16 November seed the counts
   here come from, or leave it out to seed afresh.
 
+**Batch 5 (China, France, Italy, Poland, Spain, Indonesia) takes the large sites by area too.** On
+the 16 November seed (`outputs/runs/batch4-seed` holds every country) it searches 1,038 sites:
+France 348, Italy 261, Spain 207, Poland 161, China 52, Indonesia 9. The name rule skips 1,213
+(no name 508, address only 420, generic label 229, mining feature 54, not a name 2), and 28 are
+known not to be municipal. Most of China's and Indonesia's sites go as no name or address only.
+Before batch 5 the rule knew no French, Italian, Polish or Indonesian words, and 177 of the sites
+it now skips would have been searched (F46): 36 French sites are named just "Installation de
+stockage de déchets non dangereux", and 37 are the Nord and Pas-de-Calais coal tips ("Terril 94"). The
+seed gives a tonnage for 14 of the 1,038, so `--min-area-ha 20` takes the 160 whose footprint is
+20 ha or more (France 58, Italy 39, China 23, Spain 21, Poland 16, Indonesia 3). At batch 4's
+practice prices, $0.28 a site with Terra and $0.41 with Sol, that is about $290 with Terra and
+$65 with Sol, about $355 in all; batch 4 came to 5% over its estimate.
+
+```bash
+uv run python scripts/fill_place_cache.py --batch 5 --input-csv outputs/runs/batch5/seed.csv
+AZURE_AI_AGENT_NAME=waste-ai-search-gpt-5-6-terra uv run waste-ai-search search \
+  --run-id batch5 --batch 5 --workers 3
+AZURE_AI_AGENT_NAME=waste-ai-search-gpt-5-6-sol uv run waste-ai-search search \
+  --run-id batch5 --batch 5 --min-area-ha 20 --pass-label sol --workers 3
+uv run waste-ai-search check-links --run-id batch5 --retry-unverified
+AZURE_AI_AGENT_NAME=waste-ai-search-gpt-5-6-terra uv run waste-ai-search run \
+  --run-id batch5 --batch 5 --workers 3
+```
+
+- Practise first, as for batch 4: about 50 sites drawn by country and area, searched with Terra
+  and with Sol under their own run ids. Count, per country, how many of the pages each cites are
+  in English (each source records its language). Spain's sites now search in English as well as
+  Spanish, like every EU country's (F46); if Spain's pages turn out to be Spanish as Mexico's
+  were, put Spain back under the Spanish-only rule.
+- Seed the run first, so the town cache fills from the seed the batch will search: copy
+  `outputs/runs/batch4-seed` to `outputs/runs/batch5` for the 16 November seed, or seed afresh
+  from the database (on the VPN), which will move the counts a little.
+- France and Italy have many sites close together, so the town cache has many neighbours to look
+  up. Fill it the day before, one batch at a time.
+
 ### What is actually searched — read this before a full run
 
 Four rules narrow the search. The first three mean a full run queries **12,392 of 15,537
@@ -1015,10 +1050,10 @@ facility nearby. Five classes of name are skipped
 
 | Class | What it is | Examples |
 |---|---|---|
-| No name | An empty name, the filler ingestion gives an OSM polygon with no name, or a name saying there is none, unless the source's own spelling is a name | `OpenStreetMap Landfill`, `NO NAME` |
-| Not a name | A URL, a bare number, a survey or mapper's note, a single letter, a numbered part of a site, or a street that ended up as the name | `update the tag landuse after survey`, `4000`, `clarify what exactly it is`, `Map 4`, `проспект Тракторостроителей` |
-| Generic label | Only says what kind of site it is (`is_generic_site_name`), in English or Spanish, or in German or Russian where a name reached us untranslated. Words for a site's state or what it held count as kind, not name. Initials and route codes count as a name: `K & W Landfill` and `SR 85 Landfill` are searched | `domestic landfill`, `Municipal Landfill`, `Landfill II`, `Basurero Municipal`, `Relleno Sanitario Tipo C`, `MSW landfill`, `Former landfill`, `Woodworking waste`, `ehem. Deponie`, `Solid Waste Facility` |
-| Mining feature | A spoil heap or similar, matched in the English name or the original (отвал, террикон, відвал, German Halde but not Müllhalde, potash tips, Turkish pasa) | `Overburden Blade`, `Terrikon`, `Halde 311`, `Kaliberg` |
+| No name | An empty name, the filler ingestion gives an OSM polygon with no name, or a name saying there is none or that the source withheld it, unless the source's own spelling is a name | `OpenStreetMap Landfill`, `NO NAME`, `Confidential` |
+| Not a name | A URL, a bare number, a survey or mapper's note, a single letter, a numbered part of a site, a street, or a note on the site's state that ended up as the name | `update the tag landuse after survey`, `4000`, `clarify what exactly it is`, `Map 4`, `проспект Тракторостроителей`, `Closed in 1992` |
+| Generic label | Only says what kind of site it is (`is_generic_site_name`), in English or Spanish, or in German, Russian, French, Italian, Catalan, Polish or Indonesian where a name reached us untranslated. Words for a site's state, what it held, who runs it (a company form, a French joint authority) and joining words count as kind, not name; directions and places don't. Initials and route codes count as a name: `K & W Landfill` and `SR 85 Landfill` are searched | `domestic landfill`, `Municipal Landfill`, `Landfill II`, `Basurero Municipal`, `Relleno Sanitario Tipo C`, `MSW landfill`, `Former landfill`, `Woodworking waste`, `ehem. Deponie`, `Solid Waste Facility`, `Installation de stockage de déchets non dangereux`, `Landfill for non-hazardous waste`, `Nieczynne wysypisko`, `TPA` |
+| Mining feature | A spoil heap or similar, matched in the English name or the original (отвал, террикон, відвал, German Halde but not Müllhalde, potash tips, Turkish pasa, French terril, Polish hałda and zwałowisko) | `Overburden Blade`, `Terrikon`, `Halde 311`, `Kaliberg`, `Terril 94`, `Hałda Szarlota` |
 | Address only | A site only Global Plastic Watch records (`contributing_data_sources` is `gpw_2021`). It maps sites from satellite images and names none; the name is an address worked out from the point. Skipped from 4 November 2026: 662 sites in batch 2, 70 in batch 4, 420 in batch 5, 468 in the last batch, none in batch 3 | `Nông Cống District, Thanh Hoa province, Vietnam` |
 
 Nothing in the database changes: a skipped site stays in WasteMAP and Climate TRACE. It just isn't

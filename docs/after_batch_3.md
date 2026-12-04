@@ -132,9 +132,11 @@ The tuning before batch 3 was built for Mexico, so each new language needs the s
 
 - **Generic names.** The list of names that give a search nothing to look for knows English and
   Spanish only. Batch 4 needs German, Russian and Turkish equivalents of "BASURERO MUNICIPAL"
-  (Deponie, свалка, çöplük and so on), found from the names in our data.
+  (Deponie, свалка, çöplük and so on), found from the names in our data. *Done for batch 4 (F44)
+  and batch 5 (F46): French, Italian, Catalan, Polish and Indonesian too.*
 - **Units and magnitudes.** Values are read in Spanish, Portuguese, French, Italian and German, but
-  not in Russian ("тыс. т", "млн") or Turkish ("bin ton", "milyon").
+  not in Russian ("тыс. т", "млн") or Turkish ("bin ton", "milyon"). *Done for batch 4 (F44) and
+  batch 5 (F46): Polish, Chinese, Indonesian and Catalan too.*
 - **Search in English as well as the local language.** In many countries useful pages are in
   English as well as the local language. Hugh expects this of many countries whose language is less
   widely used online, though which ones isn't known yet. So:
@@ -149,7 +151,9 @@ The tuning before batch 3 was built for Mexico, so each new language needs the s
   - **The Spanish-only rule needs checking before batch 5.** It applies to every Spanish-language
     site, but it was measured only in Mexico. Spain (249 sites, batch 5) and Latin America (191,
     last batch) should be measured before keeping it there, especially Spain, where EU documents are
-    often in English.
+    often in English. *Since F46 (3 December 2026), Spain's sites search in English too, like every
+    EU country's; batch 5's practice run is to count their English pages. Latin America keeps the
+    rule until the last batch is measured.*
 
 ### Global Plastic Watch sites
 
