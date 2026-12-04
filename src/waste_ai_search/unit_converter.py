@@ -278,6 +278,9 @@ def convert_area_value(attribute_name: str, original_value: str, original_unit: 
     elif re.search(r"\b(daa|decares?)\b", text):
         # Turkey's dönüm.
         factor, note = 1_000.0, "Converted from decares (dönüm) to square meters."
+    elif re.search(r"\bmu\b", text):
+        # China's mu (亩), a fifteenth of a hectare (batch 5).
+        factor, note = 10_000.0 / 15, "Converted from mu (亩) to square meters."
     elif re.search(r"(km2|km\^2|km²|square kilomet(?:er|re)s?|sq\.?\s*km)", text):
         factor, note = 1_000_000.0, "Converted from square kilometers to square meters."
     elif re.search(r"\bacres?\b", text):
@@ -535,15 +538,25 @@ def _plain(text: str) -> str:
 # unit "millones de toneladas", and it loaded as 1.4 t. Spanish "mil millones" and the French,
 # Italian and German words for a thousand million are 10^9, so they come before the millions, and
 # the millions before the thousands. Spanish "billón" is 10^12, too rare in these sources to read.
+# Chinese writes figures in ten-thousands (万) and hundred-millions (亿), with no space before its
+# unit ("120万吨"), so those two are matched without word boundaries.
 _MAGNITUDES = [
     (r"\bbillions?\b|\bmil millones\b|\bmilliards?\b|\bmiliard[oi]\b|\bmilliarden?\b"
      # Batch 4: German Mrd., Russian млрд and миллиард, Turkish milyar.
-     r"|\bmrd\b|\bмлрд\b|\bмиллиард\w*|\bmilyar\b", 1_000_000_000.0),
+     r"|\bmrd\b|\bмлрд\b|\bмиллиард\w*|\bmilyar\b"
+     # Batch 5: Polish and Italian mld., Polish miliard(y), Indonesian miliar.
+     r"|\bmld\b|\bmiliard(?:y|ow)?\b|\bmiliar\b", 1_000_000_000.0),
+    (r"亿", 100_000_000.0),
     (r"\bmillions?\b|\bmillon(?:es)?\b|\bmilh(?:ao|oes)\b|\bmilion[ei]\b|\bmillionen\b"
-     r"|\bmio\b|\bмлн\b|\bмиллион\w*|\bmilyon\b", 1_000_000.0),
+     r"|\bmio\b|\bмлн\b|\bмиллион\w*|\bmilyon\b"
+     # Batch 5: Polish and Italian mln, Polish milion(y), Indonesian juta.
+     r"|\bmln\b|\bmilion(?:y|ow)?\b|\bjuta\b", 1_000_000.0),
+    (r"万", 10_000.0),
     # Not Spanish "miles" (thousands), which is the English unit too; "5 mil" is how a figure is written.
     (r"\bthousands?\b|\bmil\b|\bmilliers?\b|\bmille\b|\bmila\b|\btausend\b"
-     r"|\btsd\b|\bтыс\w*|\bbin\b", 1_000.0),
+     r"|\btsd\b|\bтыс\w*|\bbin\b"
+     # Batch 5: Polish tys. and tysiąc, tysięcy; Indonesian ribu.
+     r"|\btys\w*|\bribu\b", 1_000.0),
 ]
 
 
@@ -561,17 +574,32 @@ def detect_unit_text(value: str, unit: str) -> str:
 # Units as sources in other languages write them, put into English so the patterns here read them.
 # In the Mexico tests "toneladas", "metros cuadrados" and "Hectáreas" were dropped as unsupported
 # units (30 October 2026). Spanish, Portuguese, French, Italian and German, for batches 3 to 5; read
-# with accents taken off. Order matters: square and cubic metres before metres.
+# with accents taken off. Order matters: square and cubic metres before metres. Batch 5 adds Catalan
+# (tones, metres quadrats, hectàrees), Italian shorthand (tonn., metri quadri, mq for square metres
+# and mc for cubic), Polish (tona and its forms, metrów kwadratowych, hektarów; Mg is read in
+# normalize_unit_text), Indonesian (meter persegi, meter kubik) and Chinese (吨, 平方米, 公顷, 亩).
 _FOREIGN_UNITS = [
-    (r"\b(?:toneladas?|tonnellat[ae]|tonnen)(?:\s+metricas?)?\b", "tonnes"),
+    (r"\b(?:toneladas?|tonnellat[ae]|tonnen|tones|tonn|ton(?:a|y|ach|ami|e))(?:\s+metricas?)?\b", "tonnes"),
     # German "Megagramm", the Mg written out (batch 4, 16 November: Bremen's intake in "Megagramm/year").
     (r"\bmegagramm\w*", "tonnes"),
-    (r"\b(?:kilogramos?|quilogramas?|kilogrammes?|kilogramm[ei]?)\b", "kg"),
-    (r"\b(?:kilometros?|quilometros?|kilometres?|chilometri)\s+(?:cuadrados?|quadrados?|carres?|quadrati)\b"
-     r"|\bquadratkilometer\b", "square kilometers"),
-    (r"\b(?:metros?|metres?|metri)\s+(?:cuadrados?|quadrados?|carres?|quadrati)\b|\bquadratmeter\b", "square meters"),
-    (r"\b(?:metros?|metres?|metri)\s+(?:cubicos?|cubes?|cubi)\b|\bkubikmeter\b", "cubic meters"),
-    (r"\b(?:hectareas?|ettar[io]|hektar(?:en|e)?)\b", "hectares"),
+    (r"\b(?:kilogramos?|quilogramas?|kilogrammes?|kilogramm[ei]?|kilogram(?:y|ow|ach))\b", "kg"),
+    (r"\b(?:kilometros?|quilometros?|kilometres?|chilometri)\s+(?:cuadrados?|quadrados?|carres?|quadrati|quadri"
+     r"|quadrats?)\b|\bquadratkilometer\b|\bkilometr(?:y|ow|a)?\s+kwadratow\w*|\bkilometer\s+persegi\b", "square kilometers"),
+    (r"\b(?:metros?|metres?|metri)\s+(?:cuadrados?|quadrados?|carres?|quadrati|quadri|quadrats?)\b|\bquadratmeter\b"
+     r"|\bmetr(?:y|ow|a)?\s+kwadratow\w*|\bmeter\s+persegi\b|\bmq\b", "square meters"),
+    (r"\b(?:metros?|metres?|metri)\s+(?:cubicos?|cubes?|cubi|cubics?)\b|\bkubikmeter\b"
+     r"|\bmetr(?:y|ow|a)?\s+szescienn\w*|\bmeter\s+kubik\b|\bmc\b", "cubic meters"),
+    (r"\b(?:hectare(?:as?|es)|ettar[io]|hektar(?:en|e|y|ow|ach|ami)?)\b", "hectares"),
+    # Chinese, which has no spaces between words, so matched without word boundaries and spaced out.
+    # 万 and 亿 (ten thousand, a hundred million) are magnitudes (_MAGNITUDES); 亩, the mu, is a
+    # fifteenth of a hectare.
+    (r"平方公里|平方千米", " square kilometers "),
+    (r"平方米", " square meters "),
+    (r"立方米", " cubic meters "),
+    (r"公顷", " hectares "),
+    (r"亩", " mu "),
+    (r"公吨|吨", " tonnes "),
+    (r"千克|公斤", " kg "),
     # Batch 4, Turkish: metrekare, kilometrekare, metreküp, and the dönüm (a decare, 1,000 m2).
     (r"\bkilometrekare\b", "square kilometers"),
     (r"\bmetrekare\b", "square meters"),
@@ -592,20 +620,29 @@ _FOREIGN_UNITS = [
     (r"\bt\s*/\s*a\b", "t/year"),
 ]
 # Words showing a unit is written in a language where "ton" is the metric tonne, though no unit
-# word above matched: Turkish "milyon ton", German "Mio. t".
-_FOREIGN_MARKERS = r"\b(?:bin|milyon|milyar|mio|mrd|tsd|тыс\w*|млн|млрд)\b"
-# "por día", "par jour", "al giorno", "pro Tag", "/día", "diarias": a time denominator.
-_PER = r"\s*(?:\b(?:por|par|pro|al|all'|в)\s*|/\s*)"
+# word above matched: Turkish "milyon ton", German "Mio. t", Polish "tys. ton", Indonesian "ribu ton".
+_FOREIGN_MARKERS = (
+    r"\b(?:bin|milyon|milyar|mio|mrd|tsd|тыс\w*|млн|млрд"
+    r"|tys\w*|mln|mld|milion\w*|miliard\w*|ribu|juta|miliar)\b"
+)
+# "por día", "par jour", "al giorno", "pro Tag", "/día", "diarias": a time denominator. Batch 5:
+# Polish "na rok", "na dobę"; Indonesian and Catalan "per hari", "per any".
+_PER = r"\s*(?:\b(?:por|par|pro|al|all'|в|na|per|setiap)\s*|/\s*)"
 _FOREIGN_PERIODS = [
-    (_PER + r"(?:dia|jour|giorno|tag|сут\w*|день|gun)\b|\s*\b(?:diari[ao]s?|quotidien(?:ne)?s?|giornalier[ei]|taglich"
-     r"|ежедневно|в\s+сутки|gunluk|gunde)\b", "/day"),
-    (_PER + r"(?:semana|semaine|settimana|woche|неделю|hafta)\b|\s*\b(?:semanal(?:es)?|hebdomadaires?|settimanal[ei]"
-     r"|wochentlich|еженедельно|haftalık)\b", "/week"),
-    (_PER + r"(?:mes|mois|mese|monat|мес\w*|ay)\b|\s*\b(?:mensual(?:es)?|mensuel(?:le)?s?|mensil[ei]|monatlich"
-     r"|ежемесячно|aylık)\b", "/month"),
-    (_PER + r"(?:ano|an|anno|jahr|год\w*|yıl)\b|\s*\b(?:anual(?:es)?|annuel(?:le)?s?|annu[ei]|jahrlich"
-     r"|ежегодно|yıllık|yılda)\b", "/year"),
-    (_PER + r"(?:hora|heure|ora|stunde|час|ч|saat)\b", "/hour"),
+    (_PER + r"(?:dia|jour|giorno|tag|сут\w*|день|gun|dobe|doba|dzien|hari)\b|\s*\b(?:diari[ao]s?|quotidien(?:ne)?s?"
+     r"|giornalier[ei]|taglich|ежедневно|в\s+сутки|gunluk|gunde|dziennie|dobowo|harian)\b", "/day"),
+    (_PER + r"(?:semana|semaine|settimana|woche|неделю|hafta|tydzien|minggu)\b|\s*\b(?:semanal(?:es)?|hebdomadaires?"
+     r"|settimanal[ei]|wochentlich|еженедельно|haftalık|tygodniowo|mingguan)\b", "/week"),
+    (_PER + r"(?:mes|mois|mese|monat|мес\w*|ay|miesiac|bulan)\b|\s*\b(?:mensual(?:es)?|mensuel(?:le)?s?|mensil[ei]"
+     r"|monatlich|ежемесячно|aylık|miesiecznie|bulanan)\b", "/month"),
+    (_PER + r"(?:ano|an|anno|jahr|год\w*|yıl|rok|any|tahun)\b|\s*\b(?:anual(?:es)?|anuals|annuel(?:le)?s?|annu[ei]"
+     r"|jahrlich|ежегодно|yıllık|yılda|rocznie|tahunan|setahun)\b", "/year"),
+    (_PER + r"(?:hora|heure|ora|stunde|час|ч|saat|godz\w*|jam)\b", "/hour"),
+    # Chinese: 吨/日 and 每天 a day, 万吨/年 and 每年 a year.
+    (r"\s*(?:/|每)\s*(?:日|天)", "/day"),
+    (r"\s*(?:/|每)\s*周", "/week"),
+    (r"\s*(?:/|每)\s*月", "/month"),
+    (r"\s*(?:/|每)\s*年", "/year"),
 ]
 
 
