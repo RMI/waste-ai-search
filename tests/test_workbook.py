@@ -183,9 +183,9 @@ def test_the_readme_walks_an_sme_through_a_row_in_plain_words(tmp_path):
         assert column in steps, column
     for decision in SITE_REVIEW_DECISIONS:
         assert f"- {decision}:" in steps
-    # accept-reviews stops on a Different site with no other_site_id, so an SME who can't tell which
-    # of our sites leaves the decision blank.
-    assert "If you can't tell which, leave decision blank" in steps
+    # An SME needn't find which of our sites a Different site is about (Hugh, 4 December).
+    assert "If you know which of our sites, put its ID in other_site_id (optional)." in " ".join(steps.split())
+    assert "skip it if it turns grey: nothing on it loads" in steps
     # Incoming waste counts municipal waste only, as the standardized spec asks (30 October).
     assert "Incoming waste is municipal waste only: mark rubble, soil or tailings Wrong, or type just the municipal part in corrected_value." in " ".join(steps.split())
     # A page naming our site only by its town is ours unless it mentions a replacement or another
@@ -340,11 +340,14 @@ def test_a_value_rows_decision_offers_correct_or_wrong_and_its_correction_the_at
     assert listed(by_range[f"{corrected}4"]) == FACILITY_TYPE_ALLOWED
 
 
-def test_a_value_row_greys_out_once_its_source_is_junk_or_a_new_site(tmp_path):
+def test_a_value_row_greys_out_once_its_source_is_junk_a_new_site_or_a_different_site_with_no_id(tmp_path):
     ws = build(tmp_path, rows=VALUE_ROWS)[0]["Site_Review"]
     column = letters(ws)
     [grey] = [ranges.rules[0] for ranges in ws.conditional_formatting if "COUNTIFS" in ranges.rules[0].formula[0]]
     formula = grey.formula[0]
     assert formula.startswith(f'AND(${column["check"]}2<>"",')
     assert f'"{JUNK}"' in formula and '"New site"' in formula
+    # A Different site with an other_site_id loads at that site, so its value rows still need checking.
+    other, decision = column["other_site_id"], column["decision"]
+    assert f'${decision}$2:${decision}$5,"Different site",${other}$2:${other}$5,"")' in formula
     assert grey.dxf.fill.fgColor.rgb.endswith(IGNORED_FILL)

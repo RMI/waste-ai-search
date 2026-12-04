@@ -15,6 +15,7 @@ from openpyxl.utils import get_column_letter
 from .schema import (
     BOOLEAN_TARGET_ATTRIBUTES,
     DEFINITION_VALUES,
+    DIFFERENT_SITE,
     FIELD_TO_DEFINITION,
     JUNK,
     NEW_SITE,
@@ -223,11 +224,11 @@ REVIEW_INSTRUCTIONS = [
             "just its name to drop it.\n"
             "6. Pick a decision:\n"
             "- Correct site: it's about our site.\n"
-            "- Different site: it's about another of our sites. Put its ID in other_site_id. "
-            "If you can't tell which, leave decision blank and say so in notes.\n"
+            "- Different site: it's about another landfill, not this one. If you know which of "
+            "our sites, put its ID in other_site_id (optional).\n"
             "- New site: it's about a landfill that isn't in our database.\n"
             "- Junk: it's no use, or you can't tell which site it's about.\n"
-            "FOR EACH ↳ ROW (skip it if the page is New site or Junk: it turns grey):\n"
+            "FOR EACH ↳ ROW (skip it if it turns grey: nothing on it loads):\n"
             "7. Click source_url: the page opens at the quote, highlighted (Chrome or Edge, not "
             "PDFs). evidence shows the quote. A closure year flagged planned is still to come: "
             "Correct keeps it.\n"
@@ -423,7 +424,8 @@ def runs(cells: list[str]) -> list[str]:
 FLAG_FILL = "F8CBAD"
 # A value row: pale, so it reads as part of the source above it.
 VALUE_ROW_FILL = "EEF3F8"
-# A value row whose source is Junk or New site: nothing on it loads.
+# A value row whose source is Junk, New site or Different site with no other_site_id: nothing on it
+# loads.
 IGNORED_FONT = "A6A6A6"
 IGNORED_FILL = "EDEDED"
 # The rule drawn above the first pair of each of our sites, so a site's pairs read as one group.
@@ -432,19 +434,28 @@ SITE_RULE = Border(top=Side(style="medium", color="1F4E78"))
 
 def add_conditionals(ws) -> None:
     """Shade a flags cell that has a flag in it, and grey out a value row once its source is marked
-    Junk or New site."""
+    Junk, New site, or Different site with no other_site_id."""
     headers = {ws.cell(1, c).value: c for c in range(1, ws.max_column + 1)}
     if "flags" not in headers:
         return
     last = max(ws.max_row, 2)
     # The grey comes first, so a value row nobody needs to check loses its flag shading too.
     if {"review_id", "check", "decision"} <= set(headers):
-        review, check, decision = (get_column_letter(headers[name]) for name in ("review_id", "check", "decision"))
-        source_decided = (
-            f'COUNTIFS(${review}$2:${review}${last},${review}2,${check}$2:${check}${last},"",'
-            f'${decision}$2:${decision}${last},"{{}}")'
-        )
-        ignored = f'AND(${check}2<>"",{source_decided.format(JUNK)}+{source_decided.format(NEW_SITE)}>0)'
+        def column(name: str) -> str:
+            letter = get_column_letter(headers[name])
+            return f"${letter}$2:${letter}${last}"
+
+        def source_is(decision: str, *also: str) -> str:
+            """How many source rows (no check) of this row's pair have the decision; "" matches an empty cell."""
+            review = get_column_letter(headers["review_id"])
+            criteria = [f"{column('review_id')},${review}2", f'{column("check")},""', f'{column("decision")},"{decision}"', *also]
+            return f"COUNTIFS({','.join(criteria)})"
+
+        loads_nothing = [source_is(JUNK), source_is(NEW_SITE)]
+        if "other_site_id" in headers:
+            loads_nothing.append(source_is(DIFFERENT_SITE, f'{column("other_site_id")},""'))
+        check = get_column_letter(headers["check"])
+        ignored = f'AND(${check}2<>"",{"+".join(loads_nothing)}>0)'
         ws.conditional_formatting.add(
             f"A2:{get_column_letter(ws.max_column)}{last}",
             FormulaRule(

@@ -11,16 +11,20 @@ pair's values:
 |---|---|
 | Correct site | Its values, at the site searched |
 | Different site, with other_site_id | Its values, at that site, where that site's fields are empty |
+| Different site, no other_site_id | Nothing. The source is about another facility, which the SME needn't find |
 | New site | Nothing. The source is listed in new_facility_candidates.csv, once |
 | Junk | Nothing |
 | none | Nothing yet |
+
+An SME who can see a page isn't about our site says so with Different site, and needn't work out
+which of our sites it is about (Hugh, 4 December: batch 3's reviewers left all 45 of theirs blank).
 
 A key value of a Tier 3-5 pair (schema.VALUE_CHECKED_ATTRIBUTES), and an operator the agent marked
 Inferred or Conflicting from a pair of any tier, also need their own row's decision: Correct loads
 the value as found; Wrong with a corrected_value loads that instead; Wrong alone, or no decision,
 loads nothing. A corrected_value with no decision is read as Wrong. A pair giving one such value
-only has no row for it: the pair's own Correct site or Different site is Correct for the value too,
-or Wrong with its corrected_value where one is typed. A Tier 1-2 pair's other values are trusted as
+only has no row for it: the pair's own Correct site, or Different site with other_site_id, is Correct
+for the value too, or Wrong with its corrected_value where one is typed. A Tier 1-2 pair's other values are trusted as
 read.
 
 A value with no row of its own is corrected on its page's row (Yuchen, 6 November): there,
@@ -147,6 +151,16 @@ class Decision:
         return f"{self.decision} ({self.other_site_id})" if self.other_site_id else self.decision
 
     @property
+    def loads_nothing(self) -> str:
+        """What the decision is, where nothing of its pair loads at any site: New site, Junk, or a
+        Different site that doesn't say which of ours. Blank where its pair's values can load."""
+        if self.decision in (NEW_SITE, JUNK):
+            return self.decision
+        if self.decision == DIFFERENT_SITE and not self.other_site_id:
+            return f"{DIFFERENT_SITE} with no other_site_id"
+        return ""
+
+    @property
     def approved_by(self) -> str:
         return self.reviewer or SME
 
@@ -205,11 +219,14 @@ def read_decisions(workbook: Path, site_ids: set[str]) -> dict[str, Decision]:
     """The decisions on a reviewed workbook's Site_Review tab, by review_id. A row with no decision is
     left out: its pair isn't decided yet.
 
+    A Different site with no other_site_id is read: the SME says the source isn't about our site, and
+    needn't find which of ours it is about, so nothing of it loads.
+
     Raises ReviewError, naming every row at fault, where a decision can't be read as it stands: one
-    that isn't one of the four; a Different site with no other_site_id, with one that isn't a site in
-    the run's seed (`site_ids`), or with the row's own site; an other_site_id beside any other
-    decision; or two rows deciding one pair two ways. Nothing is guessed, since loading a pair's
-    values under the wrong site is worse than stopping.
+    that isn't one of the four; a Different site with an other_site_id that isn't a site in the run's
+    seed (`site_ids`), or is the row's own site; an other_site_id beside any other decision; or two
+    rows deciding one pair two ways. Nothing is guessed, since loading a pair's values under the wrong
+    site is worse than stopping.
     """
     decisions: dict[str, Decision] = {}
     problems: list[str] = []
@@ -226,11 +243,9 @@ def read_decisions(workbook: Path, site_ids: set[str]) -> dict[str, Decision]:
             problems.append(f"{where}: it is filled in but has no review_id, so it can't be matched to a source.")
         elif typed and not decision:
             problems.append(f"{where}: {typed!r} is not a decision. Pick one of {', '.join(SITE_REVIEW_DECISIONS)}.")
-        elif decision == DIFFERENT_SITE and not other:
-            problems.append(f"{where}: Different site needs the id of the site it is about in other_site_id.")
-        elif decision == DIFFERENT_SITE and other not in site_ids:
+        elif decision == DIFFERENT_SITE and other and other not in site_ids:
             problems.append(f"{where}: other_site_id {other} is not a site in the run's seed.csv.")
-        elif decision == DIFFERENT_SITE and other == record.get("site_id"):
+        elif decision == DIFFERENT_SITE and other and other == record.get("site_id"):
             problems.append(f"{where}: other_site_id {other} is this row's own site. Pick Correct site instead.")
         elif decision != DIFFERENT_SITE and other:
             problems.append(
@@ -339,12 +354,14 @@ def read_value_decisions(workbook: Path) -> dict[tuple[str, str], ValueDecision]
     row with neither a decision nor a corrected_value is left out: it isn't decided yet. A
     corrected_value with no decision is read as Wrong, since a value typed instead says the found one
     is wrong. A source row that checks its pair's one value (site_review.ON_PAGE_ROW) decides it too:
-    Correct site or Different site is Correct, or Wrong with the corrected_value typed; any other
-    decision, or none, decides nothing of the value, but a corrected_value typed there is still Wrong,
-    so the run can say it loads nothing (value_warnings).
+    Correct site, or Different site with other_site_id, is Correct, or Wrong with the corrected_value
+    typed; any other decision, or none, decides nothing of the value, but a corrected_value typed
+    there is still Wrong, so the run can say it loads nothing (value_warnings).
 
     A corrected_value may be written as the attributes column writes the value, "attribute = value
     (year)" (one_correction); a year typed after it is the year it loads at.
+
+    Correct site on a value row, copied down from its page row, is read as Correct (batch 3's row 13).
 
     Raises ReviewError, naming every row at fault, where a decision isn't Correct or Wrong, or a
     corrected_value isn't a value the attribute can take - converted, mapped and range-checked as the
@@ -353,12 +370,14 @@ def read_value_decisions(workbook: Path) -> dict[tuple[str, str], ValueDecision]
     """
     decisions: dict[tuple[str, str], ValueDecision] = {}
     problems: list[str] = []
-    by_text = {_folded(decision): decision for decision in VALUE_DECISIONS}
+    by_text = {_folded(decision): decision for decision in VALUE_DECISIONS} | {_folded(CORRECT_SITE): CORRECT}
     for number, record in read_site_review(workbook):
         check = record.get("check", "")
         typed, corrected = record.get("decision", ""), record.get("corrected_value", "")
         if checked_on_page(check):
-            if DECISION_BY_TEXT.get(_folded(typed)) not in (CORRECT_SITE, DIFFERENT_SITE) and not corrected:
+            page = DECISION_BY_TEXT.get(_folded(typed))
+            approved = page == CORRECT_SITE or (page == DIFFERENT_SITE and record.get("other_site_id"))
+            if not approved and not corrected:
                 continue
             check, typed = checked_on_page(check), WRONG if corrected else CORRECT
         if not check or (not typed and not corrected):
@@ -655,8 +674,8 @@ def page_correction_warnings(page_corrections: dict[int, ValueDecision], decisio
         pair = decisions.get(correction.review_id)
         if pair is None:
             warnings.append(f"{where}: its source has no decision yet, so it loads nothing until it has one.")
-        elif pair.decision in (NEW_SITE, JUNK):
-            warnings.append(f"{where}: its source is {pair.decision}, so it loads nothing.")
+        elif pair.loads_nothing:
+            warnings.append(f"{where}: its source is {pair.loads_nothing}, so it loads nothing.")
     return warnings
 
 
@@ -667,7 +686,8 @@ def value_warnings(
     accepted: list[dict[str, Any]],
 ) -> list[str]:
     """The value decisions worth a second look, though none stops accept-reviews: one under a source
-    that is Junk, New site or not decided, so it doesn't load (yet); a Correct with a corrected_value,
+    that is Junk, New site, Different site with no other_site_id or not decided, so it doesn't load
+    (yet); a Correct with a corrected_value,
     which is ignored; and two different values for one field both marked Correct, of which one loads.
     Two spellings of one operator's name are one value (arbitration.same_value)."""
     warnings = []
@@ -678,8 +698,8 @@ def value_warnings(
         pair = decisions.get(value.review_id)
         if pair is None:
             warnings.append(f"{where}: its source has no decision yet, so it loads nothing until it has one.")
-        elif pair.decision in (NEW_SITE, JUNK):
-            warnings.append(f"{where}: its source is {pair.decision}, so it loads nothing.")
+        elif pair.loads_nothing:
+            warnings.append(f"{where}: its source is {pair.loads_nothing}, so it loads nothing.")
         if value.decision == CORRECT and value.typed:
             warnings.append(f"{where}: it is marked Correct, so its corrected_value {value.typed!r} is ignored.")
     by_field: dict[tuple[str, str, Any], list[dict[str, Any]]] = {}
@@ -698,7 +718,8 @@ def value_warnings(
 
 def destination(row: dict[str, Any], decision: Decision | None, sites_by_id: dict[str, dict[str, Any]]) -> str:
     """The site a found value loads at, or "" where it doesn't load. At a Different site, it loads only
-    where it fills an empty field, which accept checks, at the year it loads at."""
+    where it fills an empty field, which accept checks, at the year it loads at; at none where the
+    SME didn't say which site."""
     if is_blank(row.get("value")):
         return ""
     if decision is None:
@@ -763,7 +784,7 @@ def other_site_warnings(
             points[row["review_id"]] = (float(point[0]), float(point[1]))
     warnings = []
     for decision in sorted(decisions.values(), key=lambda decision: decision.row):
-        if decision.decision != DIFFERENT_SITE:
+        if decision.decision != DIFFERENT_SITE or not decision.other_site_id:
             continue
         searched_site, other = sites_by_id.get(decision.site_id, {}), sites_by_id.get(decision.other_site_id, {})
         named = f"other_site_id {decision.other_site_id} ({normalize_scalar(other.get('site_name'))})"
@@ -941,6 +962,9 @@ def print_acceptance(
     counts = Counter(decision.decision for decision in decisions.values())
     breakdown = ", ".join(f"{name} {counts[name]}" for name in SITE_REVIEW_DECISIONS if counts[name])
     print(f"Decisions read from {workbook}: {len(decisions)}{f' ({breakdown})' if breakdown else ''}")
+    unnamed = sum(1 for decision in decisions.values() if decision.decision == DIFFERENT_SITE and not decision.other_site_id)
+    if unnamed:
+        print(f"Of the Different site decisions, {unnamed} don't say which of our sites, so load nothing")
     print(f"Pairs for SME review not decided yet: {acceptance.undecided} (nothing of theirs loads until they are)")
     if acceptance.unmatched:
         rows = ", ".join(str(decision.row) for decision in acceptance.unmatched)
