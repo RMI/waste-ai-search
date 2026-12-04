@@ -202,9 +202,10 @@ def _as_queue_row(row: dict[str, str]) -> dict[str, str]:
     from .schema import CORRECT_SITE, DIFFERENT_SITE, JUNK, NEW_SITE
 
     decision = DECISION_BY_TEXT.get(_folded(row.get("decision")), "")
+    named = normalize_scalar(row.get("other_site_id"))
     status, reason = {
         CORRECT_SITE: ("Validated", ""),
-        DIFFERENT_SITE: ("Rejected", f"{WRONG_FACILITY} - another site in our database"),
+        DIFFERENT_SITE: ("Rejected", f"{WRONG_FACILITY} - {'another site in our database' if named else 'not ours'}"),
         NEW_SITE: ("Rejected", f"{WRONG_FACILITY} - not in our database"),
         JUNK: ("Rejected", JUNK),
     }.get(decision, ("", ""))
