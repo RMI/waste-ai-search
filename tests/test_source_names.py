@@ -453,6 +453,19 @@ def test_gas_project_records_are_still_searched_in_english():
     assert GAS_IN_ENGLISH not in flat(site, ["facility_status", "has_landfill_gas_collection"])
 
 
+def test_a_spanish_site_in_spain_is_searched_in_english_too():
+    """Only Mexico was measured. Spain's landfills (batch 5) turn up in EU documents and registers
+    written in English, so its sites search in both languages, by coordinates too, like other
+    languages, until a practice run counts its English pages."""
+    site = {"site_id": "7024", "site_name": "PALENCIA LANDFILL", "original_site_name": "VERTEDERO DE PALENCIA",
+            "source_language": "es", "country_iso3": "ESP", "has_landfill_gas_collection": "TRUE"}
+    prompt = flat(site, ["operator", "has_flare"])
+    assert OLD_TASK in prompt and SPANISH_TASK not in prompt
+    assert "- Search both. Treat them as one facility with two names" in prompt
+    assert "(rounded to about 1 km, for searching only)" in prompt
+    assert GAS_IN_ENGLISH not in prompt
+
+
 @pytest.mark.parametrize("language", ["pt", "de", ""])
 def test_other_languages_keep_searching_in_english_and_by_coordinates(language):
     site = {"site_id": "17924", "site_name": "Burgenland Waste Association", "original_site_name": "Burgenlandischer Mullverband",
