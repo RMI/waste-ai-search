@@ -179,7 +179,8 @@ def test_search_populates_admin_context_from_the_geocode_cache(tmp_path, monkeyp
     )
     cache = tmp_path / "geocode.jsonl"
     cache.write_text(
-        _json.dumps({"site_id": "1", "municipality": "Olongapo", "admin1": "Zambales"}) + "\n",
+        _json.dumps({"site_id": "1", "coord_key": "14.50000,121.00000", "municipality": "Olongapo", "admin1": "Zambales"})
+        + "\n",
         encoding="utf-8",
     )
 

@@ -18,6 +18,7 @@ from waste_ai_search.geocoder import (
     MAX_OTHER_SITES,
     OTHER_SITES_FIELD,
     SAME_POINT_FIELD,
+    coord_key,
     load_geocode_cache,
     with_other_sites,
 )
@@ -186,7 +187,9 @@ def test_each_prompt_names_our_other_sites_near_it_even_those_not_searched(tmp_p
 
 def test_with_the_cache_a_site_farther_off_in_the_same_municipality_is_named(tmp_path, monkeypatch):
     place = {"municipality": "San Sebastián Tecomaxtlahuaca", "admin1": "Oaxaca", "admin2": ""}
-    rows = [{"site_id": site_id, "coord_key": "", **place} for site_id in ("6086", "7001", "7002")]
+    # Each place cached at its site's point, as look_up_places writes it.
+    points = {"6086": (LAT, LON), "7001": (LAT + 4 * KM, LON), "7002": (LAT + 40 * KM, LON)}
+    rows = [{"site_id": site_id, "coord_key": coord_key(*point), **place} for site_id, point in points.items()]
     context = _search(tmp_path, monkeypatch, cache_rows=rows, use_geocode_cache=True)
     assert context["municipality"] == "San Sebastián Tecomaxtlahuaca"
     assert context[OTHER_SITES_FIELD] == [
