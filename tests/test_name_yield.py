@@ -477,6 +477,69 @@ def test_batch_4s_names_are_sorted_like_batch_3s(name, original, expected):
     assert name_class(name, original) == expected
 
 
+@pytest.mark.parametrize(
+    ("name", "original", "expected"),
+    [
+        # Batch 5. French names mostly reach us untranslated: 36 sites are just this.
+        ("Installation de stockage de déchets non dangereux", "", GENERIC),
+        ("Non-hazardous waste storage facility", "Installation de stockage de déchets non dangereux", GENERIC),
+        ("Centre d'enfouissement technique", "", GENERIC),
+        ("Ancienne décharge", "", GENERIC),
+        ("Ancienne Décharge Municipale", "", GENERIC),
+        ("Ancienne décharge de Cheppy", "", NAMED),
+        ("C.E.T. 3", "", GENERIC),
+        ("Décharge", "", GENERIC),
+        ("Installation de Stockage des Déchets Non Dangereux (ISDND)", "", GENERIC),
+        ("ISDND de Saint-Maximin", "", NAMED),
+        ("Nuillé-le-Jalais landfill", "Centre d'enfouissement de Nuillé-le-Jalais", NAMED),
+        ("SUEZ RV NORD EST", "", NAMED),  # an operator and a region: something to search by
+        ("SICTOM de la région de Château-Thierry", "", NAMED),
+        # The coal tips of the Nord and Pas-de-Calais.
+        ("Terril 94", "", MINING),
+        ("Terrils Jumeaux 74 (11 - 19 de Lens Ouest)", "", MINING),
+        ("Terril 217 (Archbishop)", "Terril 217 (Archevêque)", MINING),
+        # Italian, translated
+        ("LANDFILL FOR NON-HAZARDOUS WASTE", "DISCARICA PER RIFIUTI NON PERICOLOSI", GENERIC),
+        ("LANDFILL PLANT FOR SPECIAL NON-HAZARDOUS WASTE", "IMPIANTO DI DISCARICA DI RIFIUTI SPECIALI NON PERICOLOSI", GENERIC),
+        ("Aggregate landfill", "Discarica inerti", GENERIC),
+        ("Ecological Area", "Area Ecologica", GENERIC),
+        ("Confidential", "", NO_NAME),
+        ("Casoni landfill", "Discarica Casoni", NAMED),
+        ("Gesteco S.P.A.", "", NAMED),
+        ("Disposal South", "Smaltimenti Sud", NAMED),  # a direction says which site
+        # Spanish, Catalan and Basque
+        ("NON-HAZARDOUS WASTE LANDFILL (FACILITY 2)", "VERTEDERO DE RESIDUOS NO PELIGROSOS (INSTALACIÓN 2)", GENERIC),
+        ("Closed in 1992", "", NOT_A_NAME),
+        ("Dipòsit de residus de la construcció", "", GENERIC),
+        ("DIPOSIT CONTROLAT DE TARREGA", "", NAMED),
+        ("Vertedero Sur", "", NAMED),
+        # Polish: składowisko and wysypisko are waste sites; hałda and zwałowisko are spoil heaps.
+        ("Nieczynne wysypisko", "", GENERIC),
+        ("Inoperative landfill", "Nieczynne składowisko odpadów", GENERIC),
+        ("Landfill for non-hazardous and inert waste", "Składowisko odpadów innych niż niebezpieczne i obojętne", GENERIC),
+        ("Municipal Waste Management Plant", "Miejski Zakład Gospodarowania Odpadami", GENERIC),
+        ("Former landfill (Currently PSZOK)", "Dawne wysypisko śmieci (Obecnie PSZOK)", GENERIC),
+        ("Closed, reclaimed", "Nieczynne, zrekultywowane", NOT_A_NAME),
+        ("Hałda Szarlota", "", MINING),
+        ("zwałowisko węgla", "", MINING),
+        ("Smolnica Dump", "Zwałowisko Smolnica", MINING),
+        ("Municipal waste landfill in Nowy Sącz", "Składowisko odpadów komunalnych w Nowym Sączu", NAMED),
+        ("ANWIL S.A.", "", NAMED),
+        # Indonesian and Chinese
+        ("TPA", "", GENERIC),
+        ("TPA Puuwatu", "", NAMED),
+        ("Landfill No. 1 (mothballed)", "第一生活垃圾填埋场(已封存)", GENERIC),
+        ("Stabilize the landfill", "安定垃圾填埋场", NAMED),  # Anding, mistranslated: still a word to go on
+        # An apostrophe parts only a French or Italian elision; other names keep theirs.
+        ("Na'an landfill", "מטמנת נען", NAMED),
+        ("O'Brien Landfill", "", NAMED),
+        ("Center Point Landfill", "", NAMED),
+    ],
+)
+def test_batch_5s_names_are_sorted_like_batch_4s(name, original, expected):
+    assert name_class(name, original) == expected
+
+
 def test_a_site_known_not_to_be_municipal_is_skipped_whatever_its_name():
     """Ingestion #379's reviewers found mine dumps and sludge fields among OSM's landfills; our seed
     may also type a site so. A municipal-waste model leaves them out, so searching them is wasted."""
