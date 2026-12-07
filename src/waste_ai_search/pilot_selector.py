@@ -32,6 +32,8 @@ GENERIC_EXACT_NAMES = {
     "ruins",
     "shooting range",
     "reclamation lands",
+    # Batch 5: a description in place of a name (Indonesia's "Ladang Penduduk", residents' fields).
+    "resident farms",
 }
 
 GENERIC_TOKENS = {
@@ -64,6 +66,21 @@ GENERIC_TOKENS = {
     "müllkippe", "muellkippe", "kippe", "schuttplatz", "wertstoffhof", "recyclinghof",
     "altlastsanierung",
     "свалка", "свалки", "полигон", "тбо", "тко",
+    # Batch 5 (China, France, Italy, Poland, Spain, Indonesia). Most French names and a third of the
+    # Polish and Spanish ones reach us untranslated ("Décharge", "Nieczynne wysypisko", "TPA"), so
+    # their own words for a waste site, and their acronyms for one: French ISDND, ISDI, ISDD, CSDU
+    # and CET (centre d'enfouissement technique), Polish PSZOK (a recycling point), Indonesian TPA,
+    # TPS and TPST. Basque zabortegi and Galician vertedoiro are Spain's too. In English, a
+    # translated "controlled deposit" (depósito controlado) and "sedimentary plots" (sludge beds).
+    "décharge", "decharge", "décharges", "stockage", "déchets", "dechets", "enfouissement",
+    "isdnd", "isdi", "isdd", "csdu", "ctsdu", "cet", "c.e.t",
+    "discarica", "discariche", "rifiuti", "smaltimento",
+    "abocador", "dipòsit", "diposit", "depósito", "deposito", "residus", "vertedoiro", "zabortegi",
+    "zabortegia",
+    "składowisko", "skladowisko", "składowiska", "wysypisko", "wysypiska", "śmietnisko", "smietnisko",
+    "odpadów", "odpadow", "odpady", "śmieci", "smieci", "pszok",
+    "tpa", "tps", "tpst", "sampah", "pembuangan", "pemrosesan",
+    "deposit", "plots",
 }
 
 # Words that, beside a generic word, only say what kind of site it is ("Municipal Landfill",
@@ -91,6 +108,43 @@ GENERIC_QUALIFIERS = {
     "ehem", "ehemalige", "ehm", "städt", "stillgelegt", "rekultivierte",
     "бывшая", "бывший", "старая", "стихийная", "несанкционированная", "незаконная", "городская",
     "районная", "поселковая", "закрыта", "закрытая",
+    # Batch 5. In English translations: what a site takes or does ("Landfill for non-hazardous
+    # waste", "Selective waste collection point", "Municipal Waste Management Plant"), its state
+    # ("Inoperative landfill", "Landfill No. 1 (mothballed)"), a part of it ("Landfill canopy"),
+    # the joining words of three letters or more, and company forms ("Sp. z o.o.", "S.p.A."; not a
+    # bare "SA", "SPA" or "Ltd", which can be initials, a town or a name's end, as in "Landfill 33
+    # Ltd."). Directions stay out, Spanish and Italian "Sur" and "Sud" among them, and so does
+    # "point" ("Center Point Landfill"): they say which site.
+    "for", "and", "with", "from", "ex", "non", "non-hazardous", "hazardous", "inert", "inerts",
+    "aggregate", "aggregates", "special", "textile", "furnace", "plywood", "sedimentary",
+    "rejects", "plant", "plants", "treatment", "management", "centre", "center", "installation",
+    "selective", "recycling", "recovery", "composting", "ecological", "platform",
+    "integrated", "environmental", "consortium", "commune", "municipality", "municipalities",
+    "intercommunal", "construction",
+    "abandoned", "inoperative", "mothballed", "canopy", "part", "ground", "reclamation", "control",
+    "company", "limited", "liability", "services", "utilization",
+    "s.p.a", "s.r.l", "srl", "s.n.c", "snc", "s.a", "sas", "s.l", "ute", "u.t.e", "sp", "o.o",
+    "spółka", "spolka",
+    # And in the names that reach us untranslated: French, Italian, Spanish and Catalan, Polish
+    # and Indonesian words for what a site takes, its state, and who runs it (SICTOM, SMICTOM and
+    # SIVOM are kinds of French joint authority, each followed by its area when it names one).
+    "technique", "dangereux", "dangeureux", "dangereuse", "ultimes", "inertes", "ménagers", "ménagères",
+    "menageres", "ordures", "ancienne", "ancien", "sauvage", "municipale", "municipales", "communale",
+    "intercommunale",
+    "classe", "des", "les", "aux", "sictom", "smictom", "sivom", "smirtom", "syndicat",
+    "per", "della", "delle", "dei", "degli", "dello", "nel", "nella", "con", "pericolosi", "speciali",
+    "inerti", "urbani", "controllata", "comunale", "consortile", "ecologica", "piattaforma",
+    "impianto", "loc", "località", "localita",
+    "controlat", "municipals", "comarcal", "planta", "tratamiento", "clausurado", "sellado",
+    "antiguo", "antigua", "para", "por", "dels", "r.s.u", "rcd", "construcció", "construccion",
+    "construcción",
+    "nieczynne", "nieczynny", "zamknięte", "zamkniete", "zrekultywowane", "zrekultywowana",
+    "zrekultywowany", "dawne", "dawny", "stare", "stary", "komunalnych", "komunalne", "komunalnej",
+    "komunalna", "komunalny", "gminne", "gminy", "gminny", "miejskie", "miejski", "innych", "niż",
+    "niz", "niebezpieczne", "niebezpiecznych", "obojętne", "obojetne", "obojętnych", "zakład",
+    "zaklad", "przedsiębiorstwo", "przedsiebiorstwo", "gospodarki", "usług", "uslug", "popiołów",
+    "popiolow", "paleniskowych",
+    "tempat", "akhir", "terpadu", "sementara", "liar",
 }
 
 # Two-letter words that say nothing about which site it is: articles and prepositions (English,
@@ -124,7 +178,7 @@ def informative_tokens(text: str) -> list[str]:
     ("GB Landfill", "SR 85 Landfill"), or single letters joined by "&" ("K & W Landfill"). Short
     numbers ("Dump 1"), lone letters ("Landfill A") and roman numerals ("Landfill II") don't.
     """
-    words = [word.strip(".,;:()[]{}\"'«»") for word in re.sub(r"[()/\[\]]", " ", text).split()]
+    words = _name_words(text)
     informative = []
     for index, word in enumerate(words):
         if not word or word in GENERIC_TOKENS or word in GENERIC_QUALIFIERS:
@@ -146,8 +200,20 @@ def is_generic_site_name(name: Any) -> bool:
         return True
     if text in GENERIC_EXACT_NAMES:
         return True
-    tokens = {token.strip(".,;:()[]{}\"'«»") for token in re.sub(r"[()/\[\]]", " ", text).split()}
-    return bool(tokens & GENERIC_TOKENS) and not informative_tokens(text)
+    return bool(set(_name_words(text)) & GENERIC_TOKENS) and not informative_tokens(text)
+
+
+def _name_words(text: str) -> list[str]:
+    """A lowercased name's words, with brackets, slashes and their outer punctuation off, and a
+    French or Italian elided article taken off its word: "d'enfouissement" is "enfouissement",
+    "dell'ambiente" "ambiente" (batch 5). Other apostrophes stay inside their word, as in Na'an
+    (a kibbutz) and O'Brien."""
+    text = ELIDED_ARTICLE.sub(" ", text)
+    return [word.strip(".,;:()[]{}\"'«»") for word in re.sub(r"[()/\[\]]", " ", text).split()]
+
+
+# A French or Italian article elided onto the next word: d', l', qu', dell', all', nell', sull', dall'.
+ELIDED_ARTICLE = re.compile(r"(?<!\w)(?:d|l|qu|dell|all|nell|sull|dall)['’](?=\w)")
 
 
 def add_unique(

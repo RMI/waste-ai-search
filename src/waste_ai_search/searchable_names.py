@@ -6,7 +6,8 @@ another map tag, or only a kind of site gives it nothing to search for. Six clas
 - no name: empty, or the filler the ingestion pipeline gives an OpenStreetMap polygon with no name
   tag (`transform_osm.py` in RMI/waste_data_ingestion_pipeline);
 - not a name: a URL, a bare number, or a survey note, which reach the name when a polygon has no
-  name tag and the pipeline falls back to its note or description tags;
+  name tag and the pipeline falls back to its note or description tags, or a note on the site's
+  state ("Closed in 1992");
 - generic label: says what kind of site it is, not which one (`is_generic_site_name`);
 - mining feature: a mining spoil heap or similar, not a waste site, so there is nothing to find
   about it as one;
@@ -57,8 +58,9 @@ SKIPPED_SITES_FILE = "skipped_sites.csv"
 SKIPPED_SITES_HEADERS = ["site_id", "site_name", "original_site_name", "country_iso3", "name_class", "reason"]
 
 PLACEHOLDER_NAMES = {"openstreetmap landfill"}
-# A name that says the site has none, as 4 Mexican sites are named.
-NO_NAME_PHRASES = {"no name", "noname", "unnamed", "sin nombre"}
+# A name that says the site has none, as 4 Mexican sites are named, or that the source withheld
+# it, as 2 Italian sites are named "Confidential" (batch 5).
+NO_NAME_PHRASES = {"no name", "noname", "unnamed", "sin nombre", "confidential"}
 # Text from OSM's fixme-style tags, e.g. "update the tag landuse after survey", and a mapper's notes
 # to themselves, as Russian OSM names hold ("clarify what exactly it is", "Not valid").
 SURVEY_NOTE_PHRASES = (
@@ -71,6 +73,15 @@ SINGLE_CHARACTER = re.compile(r"^\w$")
 NUMBERED_PART = re.compile(r"^(?:map|section|cell|card)\s*(?:no\.?|№|#)?\s*\d+$", re.IGNORECASE)
 # A street, which says where a point is and names no site: "проспект Тракторостроителей".
 STREET_WORDS = re.compile(r"(проспект|шоссе|улица|переулок|\bул\.)", re.IGNORECASE)
+# A note on the site's state where its name should be, as translated from Polish and Spanish:
+# "Closed, reclaimed" (Nieczynne, zrekultywowane), "Closed in 1992" (batch 5). Only state words,
+# joining words and years; one state word at least.
+STATE_WORDS = {
+    "closed", "reclaimed", "recultivated", "inactive", "inoperative", "abandoned", "mothballed",
+    "former", "old", "operating", "active", "illegal",
+}
+STATE_NOTE_JOINS = {"in", "and", "since", "until", "from"}
+YEAR = re.compile(r"^(?:1[89]|20)\d\d$")
 URL = re.compile(r"(https?://|www\.)", re.IGNORECASE)
 # Digits and separators only, e.g. "4000" or "12/3".
 NUMBER = re.compile(r"^[\d\s.,;:/#№-]+$")
@@ -86,8 +97,12 @@ MINING_WORDS = re.compile(
 # German Halde (a mining heap: "Halde 311", "Eduardschachthalde", but not a Müllhalde, a rubbish
 # heap) and its potash tips ("Kaliberg",
 # "Kalimandscharo"), and Turkish pasa (mine waste, which machine translation makes "Pasha").
+# Batch 5: French terril, the coal tips of the Nord and Pas-de-Calais (37 sites, "Terril 94"), and
+# Polish hałda (a heap: "Hałda Szarlota", a coal mine's) and zwałowisko (a spoil dump: "Zwałowisko
+# węgla", a coal heap). Polish składowisko and wysypisko, a landfill and a dump, stay waste sites.
 MINING_ORIGINAL_WORDS = re.compile(
-    r"(отвал|террикон|терикон|відвал|хвостохранилищ|хвостосховищ|(?<!müll)halde\b|^kaliberg$|^kalima[n]?d?scharo$|^pasa$|erzhalde)",
+    r"(отвал|террикон|терикон|відвал|хвостохранилищ|хвостосховищ|(?<!müll)halde\b|^kaliberg$|^kalima[n]?d?scharo$|^pasa$|erzhalde"
+    r"|\bterrils?\b|\bhałd\w*|\bzwa[łl]owisk\w*)",
     re.IGNORECASE,
 )
 
@@ -99,9 +114,10 @@ def name_reason(name: Any, original_name: Any = "") -> tuple[str, str]:
     it differs. The mining check reads both. Where the English name is empty or filler, a source
     spelling that is itself named keeps the site named: the translation lost a name the source
     recorded, and the agent searches that spelling first. The generic check reads only the English
-    name. It knows English and Spanish words, and the German and Russian ones a name that reached us
-    untranslated uses ("ehem. Deponie", "Бывшая свалка"); an original's own words, such as Turkish
-    ones, are left to its translation.
+    name. It knows English and Spanish words, and the German, Russian, French, Italian, Catalan,
+    Polish and Indonesian ones a name that reached us untranslated uses ("ehem. Deponie", "Бывшая
+    свалка", "Décharge", "Nieczynne wysypisko", "TPA"); an original's own words, such as Turkish
+    or Chinese ones, are left to its translation.
     """
     text = normalize_scalar(name)
     lowered = text.casefold()
@@ -128,15 +144,25 @@ def name_reason(name: Any, original_name: Any = "") -> tuple[str, str]:
         return NOT_A_NAME, "a numbered part of a site, such as Map 4"
     if STREET_WORDS.search(text):
         return NOT_A_NAME, "a street"
+    if is_state_note(text):
+        return NOT_A_NAME, "a note on the site's state, such as Closed in 1992"
     if MINING_WORDS.search(text):
         return MINING, "a mining word (blade, terrikon, overburden, spoil, slag, tailings pond)"
     if MINING_ORIGINAL_WORDS.search(normalize_scalar(original_name)) or MINING_ORIGINAL_WORDS.search(text):
-        return MINING, "a mining word in the original name (отвал, террикон, відвал, Halde, pasa)"
+        return MINING, "a mining word in the original name (отвал, террикон, відвал, Halde, pasa, terril, hałda, zwałowisko)"
     if is_generic_site_name(text):
         if text.lower().strip() in GENERIC_EXACT_NAMES:
             return GENERIC, "a listed generic phrase"
         return GENERIC, "only words for a kind of site, such as landfill, dump, basurero, relleno sanitario, municipal"
     return NAMED, ""
+
+
+def is_state_note(text: str) -> bool:
+    """Whether a name only says the site's state: state words, joining words and years."""
+    words = re.findall(r"[^\W_]+", text.casefold())
+    return any(word in STATE_WORDS for word in words) and all(
+        word in STATE_WORDS or word in STATE_NOTE_JOINS or YEAR.match(word) for word in words
+    )
 
 
 def name_class(name: Any, original_name: Any = "") -> str:
