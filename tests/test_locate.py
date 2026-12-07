@@ -103,6 +103,15 @@ def test_coarse_coordinates_are_only_a_hint():
 
 def test_decimal_commas_are_read():
     near(parse_coordinates("48,8434; 2,3488"), 48.8434, 2.3488, metres=1)
+    # Batch 5 practice run: Spanish labels, with no separator but the next label.
+    near(parse_coordinates("Latitud: 42,010490 Longitud: -4,531830"), 42.01049, -4.53183, metres=1)
+    near(parse_coordinates("42,010490, -4,531830"), 42.01049, -4.53183, metres=1)
+    assert parse_point("Latitud: 42,010490 Longitud: -4,531830", "ESP", strict=True) is not None
+
+
+def test_spanish_and_italian_axis_names_say_which_number_is_which():
+    near(parse_coordinates("Longitud: -4,531830 Latitud: 42,010490"), 42.01049, -4.53183, metres=1)
+    near(parse_coordinates("longitudine 12.4964, latitudine 41.9028"), 41.9028, 12.4964, metres=1)
 
 
 def test_out_of_range_coordinates_are_no_location():
@@ -874,6 +883,95 @@ def test_a_labelled_easting_and_northing_in_ireland_is_the_irish_grid_or_itm():
 def test_labelled_metres_with_no_known_grid_are_not_read():
     for iso3 in ("", "FRA"):
         assert parse_grid_reference("E 452300 N 345600", iso3) is None
+
+
+# Batch 5 practice run, 7 December 2026: what Spanish and French sources gave, and the point
+# WasteMAP has for each site, which each lands within a kilometre of.
+COLMENAR_VIEJO = (40.664071, -3.72797)
+
+
+@pytest.mark.parametrize(
+    ("text", "iso3", "site", "metres"),
+    [
+        ("X = 437.750, Y = 4.501.412", "ESP", COLMENAR_VIEJO, 800),
+        ("438598- 4501749", "ESP", COLMENAR_VIEJO, 150),
+        ("ETRS89 (UTMX-UTMY) 462047- 4474566", "ESP", (40.42136, -3.44411), 300),
+        ("(229.840 – 4.041.765; 30)", "ESP", (36.47969, -6.01453), 400),
+        ("278.714 – 3.998.279; 30", "ESP", (36.10440, -5.45935), 150),
+        ("Y = 4.501.412, X = 437.750", "ESP", COLMENAR_VIEJO, 800),
+        ("1227419.0 , 6124273.0 (Lambert 93)", "FRA", (42.02751, 9.36300), 50),
+        ("1227419 6124273", "FRA", (42.02751, 9.36300), 50),
+    ],
+)
+def test_utm_and_lambert_93_metres_are_read(text, iso3, site, metres):
+    located = parse_point(text, iso3, near=site)
+    assert located.basis == GRID_REFERENCE
+    near(located, *site, metres=metres)
+    near(parse_point(text, iso3, strict=True, near=site), *site, metres=metres)
+
+
+def _projected(crs, lat, lon):
+    from pyproj import Transformer
+
+    return Transformer.from_crs("EPSG:4326", crs, always_xy=True).transform(lon, lat)
+
+
+def test_a_utm_zone_not_given_is_the_one_that_puts_the_point_nearest_the_site():
+    # Galicia's sources use zone 29, though a site east of 6° W is in zone 30's strip.
+    easting, northing = _projected("EPSG:25829", 42.55, -6.05)
+    near(parse_point(f"UTM {easting:.0f} {northing:.0f}", "ESP", near=(42.56, -5.95)), 42.55, -6.05, metres=2)
+    # A zone the text gives is used, wherever the site is: 29 puts these metres 500 km west.
+    stated = parse_point("(229.840 – 4.041.765; 29)", "ESP", near=(36.47969, -6.01453))
+    assert haversine_km(*stated.point, 36.47969, -6.01453) > 400
+    near(parse_point("UTM 30S 229840 4041765", "ESP"), 36.48312, -6.01562, metres=2)
+    near(parse_point("Huso 30: X 229840, Y 4041765", "ESP"), 36.48312, -6.01562, metres=2)
+
+
+def test_utm_metres_with_no_zone_and_no_site_are_utm_but_not_placed():
+    located = parse_point("X = 437.750, Y = 4.501.412", "ESP")
+    assert located is not None and located.point is None
+    assert located.reason == "UTM coordinates with no zone, and no site to say which"
+
+
+def test_utm_in_the_southern_hemisphere_and_in_ed50():
+    easting, northing = _projected("EPSG:32723", -23.55, -46.63)  # São Paulo
+    near(parse_point(f"UTM 23K E {easting:.0f} N {northing:.0f}", "BRA", near=(-23.5, -46.6)), -23.55, -46.63, metres=2)
+    easting, northing = _projected("EPSG:23030", 40.4168, -3.7038)  # Madrid, on the older datum
+    on_ed50 = parse_point(f"ED50 X {easting:.0f} Y {northing:.0f}", "ESP", near=(40.4, -3.7))
+    near(on_ed50, 40.4168, -3.7038, metres=2)
+    as_etrs89 = parse_point(f"X {easting:.0f} Y {northing:.0f}", "ESP", near=(40.4, -3.7))
+    assert 0.08 < haversine_km(*on_ed50.point, *as_etrs89.point) < 0.3
+
+
+def test_a_grid_the_text_names_wins_over_the_country_s():
+    # Copilot on #46: a French source's UTM, zone given, was taken for Lambert or left unread.
+    easting, northing = _projected("EPSG:32631", 43.35, 3.0)
+    for text in (f"zone 31 {easting:.0f} {northing:.0f}", f"UTM 31T {easting:.0f} {northing:.0f}"):
+        near(parse_point(text, "FRA", near=(43.3, 3.1)), 43.35, 3.0, metres=2)
+    # And a Spanish source's Lambert-93, named, is Lambert-93.
+    near(parse_point("1227419.0 , 6124273.0 (Lambert 93)", "ESP"), 42.02751, 9.36300, metres=50)
+
+
+def test_bare_metres_are_read_as_utm_only_in_spain_and_lambert_only_in_france():
+    assert parse_point("438598- 4501749", "ITA", near=(40.66, -3.73)) is None
+    assert parse_point("UTM 33 438598 4501749", "ITA", near=(40.66, 14.0)).basis == GRID_REFERENCE
+    assert parse_point("1227419 6124273", "ESP", near=(42.0, 9.36)) is None
+    # Lambert II étendu only where the text names it: France's Caribbean departments are in UTM.
+    easting, northing = _projected("EPSG:27572", 48.8530, 2.3499)  # Notre-Dame de Paris
+    near(parse_point(f"Lambert II étendu X={easting:.0f} Y={northing:.0f}", "FRA"), 48.8530, 2.3499, metres=2)
+    assert parse_point(f"X={easting:.0f} Y={northing:.0f}", "FRA") is None
+
+
+@pytest.mark.parametrize("text", ["Calle Mayor 438598, 4501749 Madrid", "Polígono 12, parcela 438598 4501749"])
+def test_an_address_with_long_numbers_is_not_read_as_utm(text):
+    assert parse_point(text, "ESP", strict=True, near=COLMENAR_VIEJO) is None
+
+
+def test_a_source_giving_utm_is_located_from_the_site_s_zone():
+    site = {"site_id": "7042", "country_iso3": "ESP", "latitude": "40.664071", "longitude": "-3.72797"}
+    located = locate_source(source("X = 437.750, Y = 4.501.412"), site, {}, FakeGeocoder(), live=True)
+    assert located.basis == GRID_REFERENCE
+    near(located, *COLMENAR_VIEJO, metres=800)
 
 
 def test_a_licence_number_before_a_grid_reference_does_not_hide_it():

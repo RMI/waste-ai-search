@@ -8,7 +8,7 @@ a location in the text, and compares that with what the agent stated for the pag
 | Kind | What counts |
 |---|---|
 | coordinates | A latitude and longitude, decimal or degrees-minutes-seconds, within NEAR_KM of a site whose search cited the page |
-| grid reference | A UK or Irish grid reference, the same way, for a UK or Irish site |
+| grid reference | A UK or Irish grid reference, the same way, for a UK or Irish site. UTM and Lambert metres, which the locate step reads from a source's stated coordinates, are not looked for: on a whole page, a pair of six- and seven-digit numbers is as often a permit or a phone number |
 | street address | A civic number and one to four capitalised words before a word for a road ("12 Otaihanga Road"), a road's name before its number ("Calle Mayor 12", "Hauptstraße 5"), or an Ontario lot and concession |
 | another facility's point | Coordinates or a grid reference NEAR_KM to MAX_KM from every site that cited the page: usually another row of a regional register |
 | postcode | Only a postcode of the site's country: UK, Canada, Australia (state and four digits) or Ireland's Eircode |
@@ -136,7 +136,8 @@ def _nearest_km(point: tuple[float, float], sites: list[Site]) -> float | None:
 
 def find_point(text: str, sites: list[Site], pattern: re.Pattern, kind: str) -> Finding | None:
     """The point on the page nearest a site that cited it, read the way the locate step reads one,
-    within MAX_KM; the first within NEAR_KM ends the search."""
+    within MAX_KM; the first within NEAR_KM ends the search. Only `kind` counts, so metres the
+    locate step would read as UTM or Lambert are passed over (see the module's table)."""
     iso3 = next((site.iso3 for site in sites if site.iso3), "")
     nearest = None
     for index, match in enumerate(pattern.finditer(text)):

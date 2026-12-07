@@ -278,7 +278,7 @@ turns them into a point and says how far it can be trusted, as its basis
 | The source states | Becomes | Basis | `coordinates_from` |
 |---|---|---|---|
 | Coordinates with 3 or more decimals (or seconds) | Parsed locally | `coordinates` | `stated` |
-| A UK OS or Irish grid reference, 100 m or finer, ITM metres labelled ITM, or an easting and northing each labelled (`E 531090 N 180600`) in the UK or Ireland | Converted locally (`pyproj`) | `grid reference` | `grid reference` |
+| A UK OS or Irish grid reference, 100 m or finer, ITM metres labelled ITM, or an easting and northing each labelled (`E 531090 N 180600`) in the UK or Ireland; UTM metres, and in France Lambert-93 | Converted locally (`pyproj`) | `grid reference` | `grid reference` |
 | An address placed on its building or address point | Geocoded | `rooftop` | `address (building)` |
 | An address placed only on its street | Geocoded | `street` | `address (street)` |
 | Coordinates with fewer decimals, or a coarser grid reference | Parsed locally | `hint` | blank: too approximate to show, but still measured for the 5 km check |
@@ -325,9 +325,20 @@ for a number with no sign or hemisphere of its own: `98°50'42.8" longitud oeste
 A labelled easting and northing (`E`/`N`, `Easting`/`Northing` or `X`/`Y`, in metres) is read in
 the country's grid: the British National Grid in the UK, and in Ireland the Irish Grid or ITM,
 whose numbers never overlap. A UK source that says Irish Grid, as Northern Ireland's do, is read
-in Ireland's grids. Elsewhere the grid is unknown, so such metres are not read. The `E` is never
-taken for an Irish Grid square, and where a text holds a licence number and a grid reference, the
-reference 100 m or finer wins.
+in Ireland's grids. The `E` is never taken for an Irish Grid square, and where a text holds a
+licence number and a grid reference, the reference 100 m or finer wins.
+
+Elsewhere, metres are read as UTM where the text says so (`UTM`, `ETRS89`, `ED50`, `huso`) or gives
+a zone, and in Spain even bare, as Spanish sources write them: `X = 437.750, Y = 4.501.412`,
+`438598- 4501749`, `(229.840 – 4.041.765; 30)`, the dots grouping thousands and the 30 the zone. A
+zone the text doesn't give is the one of the site's and its two neighbours that puts the point
+nearest our site: a wrong zone is about 500 km off, so there is no doubt which was meant. ED50, the
+datum older Spanish maps use, is about 200 m from ETRS89 and is converted as such. In France metres
+are Lambert-93 (`1227419.0 , 6124273.0 (Lambert 93)`), or Lambert II étendu where the text says so.
+Anywhere else metres with no label are not read. Spanish axis names count as English ones do, and a
+decimal comma is read wherever the text has no point: `Latitud: 42,010490 Longitud: -4,531830`. In
+the batch 5 practice run (7 December 2026) these were 10 sources' locations at nine sites, all
+within 0.8 km of our sites once read.
 
 Three guards throw a location out, with the reason in `found_values.csv`'s `location_note`:
 

@@ -242,6 +242,9 @@ def test_a_lone_dot_group_stays_a_decimal():
         ("100000", "тонnes/year", "100000"),
         ("5473.96", "to/year", "5473.96"),
         ("5473.96", "to/Jahr", "5473.96"),
+        # Batch 5 practice run: Spanish "tn", passed on as "tn/year".
+        ("120000", "tn/year", "120000"),
+        ("120000", "Tn/año", "120000"),
     ],
 )
 def test_german_tonnes_written_mg_or_to_are_read(value, unit, expected):

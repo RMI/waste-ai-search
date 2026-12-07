@@ -259,6 +259,9 @@ def test_validation_checks_what_a_source_says_about_the_facility():
     assert validate_foundry_payload(labelled, "FRA") == [
         "sources[1] stated_coordinates 'E 452300 N 345600' is not coordinates or a grid reference.",
     ]
+    # UTM is read without the site, which says the zone where the text doesn't.
+    utm = {"sources": [{**source, "stated_coordinates": "X = 437.750, Y = 4.501.412"}]}
+    assert validate_foundry_payload(utm, "ESP") == []
     assert validate_foundry_payload({"sources": [{**source, "stated_address": ["1 Gate Road"], "facility_name_english": {"en": "X"}}]}) == [
         "sources[1] facility_name_english must be text.",
         "sources[1] stated_address must be text.",
