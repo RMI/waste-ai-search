@@ -580,6 +580,9 @@ def detect_unit_text(value: str, unit: str) -> str:
 # normalize_unit_text), Indonesian (meter persegi, meter kubik) and Chinese (吨, 平方米, 公顷, 亩).
 _FOREIGN_UNITS = [
     (r"\b(?:toneladas?|tonnellat[ae]|tonnen|tones|tonn|ton(?:a|y|ach|ami|e))(?:\s+metricas?)?\b", "tonnes"),
+    # Spanish "tn", short for toneladas: "tn/año", which the agent passed on as "tn/year" (batch 5
+    # practice run, 7 December 2026, site 23551).
+    (r"\btns?\b", "tonnes"),
     # German "Megagramm", the Mg written out (batch 4, 16 November: Bremen's intake in "Megagramm/year").
     (r"\bmegagramm\w*", "tonnes"),
     (r"\b(?:kilogramos?|quilogramas?|kilogrammes?|kilogramm[ei]?|kilogram(?:y|ow|ach))\b", "kg"),

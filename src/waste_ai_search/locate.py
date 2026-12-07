@@ -294,8 +294,9 @@ _UNIT = re.compile(
     re.IGNORECASE,
 )
 # A label belongs to the number in its own part of the text: in "45.42 (lat), -75.70 (long)" the
-# "lat" before the comma is the first number's.
-_SEPARATOR = re.compile(r"[,;]")
+# "lat" before the comma is the first number's. "And" parts them as a comma does: in "19° 24' latitud
+# norte y 98° 50' longitud oeste" the latitude is the first number's.
+_SEPARATOR = re.compile(r"[,;]|\s(?:and|y|e|et|und)\s", re.IGNORECASE)
 # One degree of latitude, in km; a degree of longitude is never longer.
 _KM_PER_DEGREE = 111.32
 
@@ -315,15 +316,19 @@ _DECIMAL = re.compile(
     r"(?<![A-Za-z\d.])(?P<pre>[NSEWO](?![A-Za-z]))?\s*(?P<sign>[-+−–])?\s*"
     r"(?P<deg>\d{1,3}\.\d+)(?!\d|\.\d)\s*[°º˚]?\s*(?(pre)|(?P<post>[NSEWO](?![A-Za-z]))?)"
 )
-_LAT_LABEL = re.compile(r"\blat(?:itude)?\b", re.IGNORECASE)
-_LON_LABEL = re.compile(r"\b(?:lon|long|lng|longitude)\b", re.IGNORECASE)
+# Spanish "Latitud", "Longitud", and Italian "latitudine", "longitudine", as well as English.
+_LAT_LABEL = re.compile(r"\blat(?:itud(?:e|ine)?)?\b", re.IGNORECASE)
+_LON_LABEL = re.compile(r"\b(?:lon|long|lng|longitud(?:e|ine)?)\b", re.IGNORECASE)
 # Well-known text, as open data writes a point: POINT(-75.6972 45.4215) is longitude first.
 _WKT_POINT = re.compile(r"\bpoint\s*z?\s*\(\s*$", re.IGNORECASE)
 # Words that may sit around a location that is nothing but coordinates or a grid reference.
 _LABELS = re.compile(
-    r"\b(?:lat|latitude|lon|long|lng|longitude|coordinates?|coords?|gps|wgs\s*-?\s*84|decimal|"
+    r"\b(?:lat|latitude|latitud|latitudine|lon|long|lng|longitude|longitud|longitudine|coordinates?|coords?|"
+    r"coordenadas|coordonnees|coordonnées|gps|wgs\s*-?\s*84|decimal|"
     r"degrees|dd|dms|location|position|point|wkt|centroid|site|ngr|os|ordnance|survey|national|grid|ref|"
-    r"reference|irish|itm|transverse|mercator|easting|northing|e|n|x|y|at)\b",
+    r"reference|irish|itm|transverse|mercator|easting|northing|e|n|x|y|at|"
+    r"utm[xy]?|etrs\s*-?\s*89|ed\s*-?\s*50|huso|fuso|fuseau|zona|zone|lambert(?:\s*-?\s*(?:93|ii|2))?|"
+    r"rgf\s*-?\s*93|l93|etendu|étendu)\b",
     re.IGNORECASE,
 )
 
@@ -459,8 +464,10 @@ def parse_coordinates(text: str, strict: bool = False, iso3: str = "") -> Locate
     `iso3` is the site's country, which says whether O is west or east (O_IS_EAST_ISO3).
     """
     text = normalize_scalar(text)
-    if "." not in text and ";" in text:
-        text = re.sub(r"(\d),(\d)", r"\1.\2", text)  # decimal commas: "48,8434; 2,3488"
+    # Decimal commas: "48,8434; 2,3488", "Latitud: 42,010490 Longitud: -4,531830". With no point
+    # anywhere, a comma between digits is a decimal one; a comma between numbers has a space after.
+    if "." not in text:
+        text = re.sub(r"(\d),(\d)", r"\1.\2", text)
     text = _HEMISPHERE_WORDS.sub(lambda match: _HEMISPHERE_LETTERS[match[1].lower()], text)
     components = [component for component in _components(text, iso3) if not component.unit]
     if len(components) < 2:
@@ -623,9 +630,132 @@ def parse_labelled_metres(easting: float, northing: float, iso3: str, text: str)
     return Located(lat, lon, GRID_REFERENCE, "")
 
 
-def parse_grid_reference(text: str, iso3: str = "", strict: bool = False) -> Located | None:
-    """Read a UK or Irish grid reference, ITM metres labelled as such, or a labelled easting and
-    northing; None if there is none.
+# Metres in a projected grid, as Spanish and French sources give a site: UTM, as "X = 437.750, Y =
+# 4.501.412", "438598- 4501749" or "(229.840 – 4.041.765; 30)", the 30 being its zone, and France's
+# Lambert-93, as "1227419.0 , 6124273.0 (Lambert 93)". In the batch 5 practice run (7 December
+# 2026) six sources' points went unread for want of these. Spanish groups thousands with points.
+_GRID_METRES = re.compile(r"(?<![\d.,])(?P<int>\d{1,3}(?:\.\d{3}){1,2}|\d{6,7})(?:[.,](?P<frac>\d+))?(?![\d])")
+_UTM_LABEL = re.compile(r"\bUTM|\bETRS\s*-?\s*89|\bED\s*-?\s*50\b|\b(?:huso|fuso|fuseau)\b", re.IGNORECASE)
+_ED50 = re.compile(r"\bED\s*-?\s*50\b|european\s+datum\s+1950", re.IGNORECASE)
+# A zone named as such ("huso 30", "UTM 30N", "H30"), or a number standing alone beside the pair
+# ("; 30)", "30T"): its latitude band letter, if any, says nothing about the hemisphere here.
+_NAMED_ZONE = re.compile(r"\b(?:h|huso|fuso|fuseau|zona|zone|utm)\s*[:=]?\s*(\d{1,2})(?:\s*[C-HJ-NP-X])?(?![\w.,])", re.IGNORECASE)
+_LONE_ZONE = re.compile(r"(?<![\w.,])(\d{1,2})(?:\s*[C-HJ-NP-X])?(?![\w.,])")
+_LAMBERT_93 = re.compile(r"lambert\s*-?\s*93|\bRGF\s*-?\s*93\b|\bL93\b", re.IGNORECASE)
+_LAMBERT_II = re.compile(r"lambert\s*-?\s*(?:II|2)\b|[ée]tendu", re.IGNORECASE)
+# Countries whose sources give a bare pair of metres, with no label, in UTM.
+BARE_UTM_ISO3 = {"ESP"}
+# Northing labels: in "Y = 4.501.412, X = 437.750" the northing comes first.
+_NORTHING_FIRST = re.compile(r"(?<![A-Za-z])(?:(?i:northings?|norte|nord)|N|Y)(?![A-Za-z])")
+_EASTING_FIRST = re.compile(r"(?<![A-Za-z])(?:(?i:eastings?|este|est)|E|X)(?![A-Za-z])|UTMX")
+
+
+def _grid_metres(text: str) -> tuple[float, float, list[tuple[int, int]]] | None:
+    """The first two numbers of metres in the text, as (easting, northing), and where they are.
+    Written easting first unless a label says otherwise, or the first is a northing of 1,000 km and
+    more beside an easting under it."""
+    numbers = [
+        (float(match["int"].replace(".", "") + "." + (match["frac"] or "0")), match.span())
+        for match in _GRID_METRES.finditer(text)
+    ]
+    if len(numbers) < 2:
+        return None
+    (first, first_span), (second, second_span) = numbers[:2]
+    label = text[: first_span[0]]
+    swapped = bool(_NORTHING_FIRST.search(label)) and not _EASTING_FIRST.search(label)
+    if not label.strip() or not swapped:
+        swapped = swapped or first >= 1_000_000 > second
+    easting, northing = (second, first) if swapped else (first, second)
+    return easting, northing, [first_span, second_span]
+
+
+def _utm_zone(text: str, spans: list[tuple[int, int]]) -> int | None:
+    """The zone the text gives, if it gives one."""
+    named = _NAMED_ZONE.search(text)
+    if named and 1 <= int(named[1]) <= 60:
+        return int(named[1])
+    lone = [
+        int(match[1]) for match in _LONE_ZONE.finditer(text)
+        if 1 <= int(match[1]) <= 60 and not any(start <= match.start() < end for start, end in spans)
+    ]
+    return lone[0] if len(lone) == 1 else None
+
+
+def _zone_of(longitude: float) -> int:
+    return min(60, max(1, int((longitude + 180) // 6) + 1))
+
+
+def parse_utm(
+    easting: float, northing: float, text: str, near: tuple[float, float] | None
+) -> Located | None:
+    """UTM metres, in the zone the text gives. Where it gives none, the zone is the one of the
+    site's and its two neighbours that puts the point nearest the site, `near`: a wrong zone is 6°
+    of longitude away, about 500 km in Spain, so the zone the source meant is never in doubt. With
+    neither, the point can't be placed. The hemisphere is the site's. ETRS89 and WGS 84 agree to a
+    metre; ED50, the datum older Spanish maps use, is about 200 m off them and is read as such."""
+    south = near is not None and near[0] < 0
+    if not (100_000 <= easting <= 900_000) or not (
+        1_000_000 <= northing <= 10_000_000 if south else 0 <= northing <= 9_400_000
+    ):
+        return None
+    ed50 = bool(_ED50.search(text))
+
+    def point(zone: int) -> tuple[float, float]:
+        crs = f"EPSG:230{zone:02d}" if ed50 and 28 <= zone <= 38 else f"EPSG:32{7 if south else 6}{zone:02d}"
+        return _to_wgs84(crs, easting, northing)
+
+    zone = _utm_zone(text, [])
+    if zone is None and near is None:
+        return Located(reason="UTM coordinates with no zone, and no site to say which")
+    if zone is None:
+        home = _zone_of(near[1])
+        zones = {(home - 2) % 60 + 1, home, home % 60 + 1}
+        lat, lon = min((point(zone) for zone in zones), key=lambda found: haversine_km(*near, *found))
+    else:
+        lat, lon = point(zone)
+    return Located(lat, lon, GRID_REFERENCE, "")
+
+
+def parse_lambert(easting: float, northing: float, text: str) -> Located | None:
+    """France's Lambert-93, or the Lambert II étendu older French documents use where they say so."""
+    if 100_000 <= easting <= 1_300_000 and 6_000_000 <= northing <= 7_200_000:
+        lat, lon = _to_wgs84("EPSG:2154", easting, northing)
+        return Located(lat, lon, GRID_REFERENCE, "")
+    if _LAMBERT_II.search(text) and 0 <= easting <= 1_300_000 and 1_600_000 <= northing <= 2_800_000:
+        lat, lon = _to_wgs84("EPSG:27572", easting, northing)
+        return Located(lat, lon, GRID_REFERENCE, "")
+    return None
+
+
+def parse_projected(
+    text: str, iso3: str = "", near: tuple[float, float] | None = None, strict: bool = False
+) -> Located | None:
+    """Metres in UTM, where the text says UTM or the country writes it bare (BARE_UTM_ISO3), or in
+    France's Lambert grids; None if the text holds neither."""
+    metres = _grid_metres(text)
+    if metres is None:
+        return None
+    easting, northing, spans = metres
+    iso3 = iso3.upper()
+    if strict:
+        zone = _NAMED_ZONE.search(text) or _LONE_ZONE.search(text)
+        if not _only_labels(text, spans + ([zone.span()] if zone else [])):
+            return None
+    if iso3 == "FRA" or _LAMBERT_93.search(text) or _LAMBERT_II.search(text):
+        located = parse_lambert(easting, northing, text)
+        if located is not None or not _UTM_LABEL.search(text):
+            return located
+    if _UTM_LABEL.search(text) or _NAMED_ZONE.search(text) or iso3 in BARE_UTM_ISO3:
+        return parse_utm(easting, northing, text, near)
+    return None
+
+
+def parse_grid_reference(
+    text: str, iso3: str = "", strict: bool = False, near: tuple[float, float] | None = None
+) -> Located | None:
+    """Read a UK or Irish grid reference, ITM metres labelled as such, a labelled easting and
+    northing, or UTM or Lambert metres (parse_projected); None if there is none. `near` is the
+    site's point, which says a UTM zone the text doesn't.
 
     Where the text holds several references, as in "Licence W0123, grid ref T 285 935", the first
     one 100 m or finer wins over a coarser one before it.
@@ -643,6 +773,10 @@ def parse_grid_reference(text: str, iso3: str = "", strict: bool = False) -> Loc
             located = parse_labelled_metres(easting, northing, iso3, text)
             if located is not None:
                 return located
+    if iso3.upper() not in {"GBR", "IRL"}:
+        projected = parse_projected(text, iso3, near, strict)
+        if projected is not None:
+            return projected
     candidates = [(_OS_GRID, parse_os_grid)]
     if iso3.upper() in IRISH_GRID_ISO3:
         candidates.append((_IRISH_GRID, parse_irish_grid))
@@ -659,9 +793,14 @@ def parse_grid_reference(text: str, iso3: str = "", strict: bool = False) -> Loc
     return next((item for item in found if item.basis == GRID_REFERENCE), found[0] if found else None)
 
 
-def parse_point(text: str, iso3: str = "", strict: bool = False) -> Located | None:
-    """Coordinates or a grid reference, read locally; None if the text holds neither."""
-    return parse_coordinates(text, strict=strict, iso3=iso3) or parse_grid_reference(text, iso3, strict=strict)
+def parse_point(
+    text: str, iso3: str = "", strict: bool = False, near: tuple[float, float] | None = None
+) -> Located | None:
+    """Coordinates or a grid reference, read locally; None if the text holds neither. `near`, the
+    site's point, says which UTM zone metres are in where the text doesn't."""
+    return parse_coordinates(text, strict=strict, iso3=iso3) or parse_grid_reference(
+        text, iso3, strict=strict, near=near
+    )
 
 
 # --- addresses ---------------------------------------------------------------------------------
@@ -1393,10 +1532,11 @@ def locate_source(
         if point is None or (point.point is None and found.point is not None):
             point = found
 
+    ours = seed_point(site)
     for part in _parts(stated_coordinates(source)):
-        take_point(part, parse_point(part, iso3) or Located(reason="could not read the stated coordinates"))
+        take_point(part, parse_point(part, iso3, near=ours) or Located(reason="could not read the stated coordinates"))
     for part in _parts(stated_address(source)):
-        written_as_point = parse_point(part, iso3, strict=True)
+        written_as_point = parse_point(part, iso3, strict=True, near=ours)
         if written_as_point is not None:
             take_point(part, written_as_point)
             continue
