@@ -788,7 +788,7 @@ reverse-geocoded `formatted_address` is left out for the same reason. The search
 `source_language` is `es` outside the EU and EEA: every Mexican site but five, and 191 in Latin
 America (the last batch), though only Mexico was measured. Spain's sites (batch 5) search in
 English as well, like every EU country's, since EU documents and registers about them often are in
-English (F46). Its prompt says to search its names, municipality and
+English (F46). A Spanish-only site's prompt says to search its names, municipality and
 admin names in the local language, where we hold the original name to spend no searches on
 `site_name`, our English translation, and to use our coordinates only to check a source's place,
 never in a search: pages almost never print them. Where the gas attributes are asked, gas-project
