@@ -847,12 +847,16 @@ class NominatimGeocoder:
 
     # A timed-out or refused (429) request is tried again after these pauses, in seconds. The public
     # instance does both now and then; unretried, one stopped a 47-site batch 4 practice run while
-    # it looked up our other sites' towns, before anything was searched (16 November 2026).
+    # it looked up our other sites' towns, before anything was searched (16 November 2026). So is a
+    # server error (5xx), and OpenStreetMap's 629, an HTML page its CDN sends a client it finds too
+    # busy, which requests doesn't count as an error: read as JSON, one stopped batch 5's town fill
+    # after 414 places (7 December 2026), when the practice search's address lookups overlapped it.
     RETRY_PAUSES = (5.0, 20.0, 60.0)
 
     def _get(self, path: str, params: dict[str, Any]) -> Any:
-        """GET a Nominatim endpoint at one request a second, retrying a timeout, a dropped
-        connection or a 429 (RETRY_PAUSES). Any other failure is raised at once."""
+        """GET a Nominatim endpoint at one request a second and return its JSON, retrying a
+        timeout, a dropped connection, a 429, a 5xx or 629, or an answer that isn't JSON
+        (RETRY_PAUSES). Any other failure is raised at once."""
         import requests
 
         for pause in (*self.RETRY_PAUSES, None):
@@ -861,12 +865,17 @@ class NominatimGeocoder:
                 response = self.session.get(
                     f"{self.url}/{path}", params=params, headers={"User-Agent": self.user_agent}, timeout=self.timeout
                 )
-                if getattr(response, "status_code", 200) == 429 and pause is not None:
+                status = getattr(response, "status_code", 200)
+                if (status == 429 or status >= 500) and pause is not None:
                     self.sleep(pause)
                     continue
-                response.raise_for_status()
-                return response
-            except (requests.Timeout, requests.ConnectionError):
+                if status >= 400:
+                    # Not raise_for_status, which leaves out 600 and over, the 629 among them: a
+                    # refusal must never be read as an answer, whatever its body.
+                    raise requests.HTTPError(f"{status} from Nominatim {path}", response=response)
+                return response.json()
+            except (requests.Timeout, requests.ConnectionError, ValueError):
+                # requests' JSONDecodeError is a ValueError.
                 if pause is None:
                     raise
                 self.sleep(pause)
@@ -876,15 +885,13 @@ class NominatimGeocoder:
         params: dict[str, Any] = {"q": address, "format": "jsonv2", "addressdetails": 1, "limit": 1}
         if iso2:
             params["countrycodes"] = iso2.lower()
-        response = self._get("search", params)
-        results = response.json() or []
+        results = self._get("search", params) or []
         return nominatim_match(results[0]) if results else None
 
     def reverse(self, latitude: float, longitude: float) -> dict[str, str]:
         """The municipality and state a point is in (nominatim_place), or {} where it finds none."""
         params = {"lat": latitude, "lon": longitude, "format": "jsonv2", "zoom": 10, "addressdetails": 1}
-        response = self._get("reverse", params)
-        return nominatim_place((response.json() or {}).get("address") or {})
+        return nominatim_place((self._get("reverse", params) or {}).get("address") or {})
 
     def state(self, text: str, iso2: str) -> str:
         """A state, province or region's name as Nominatim writes it, from any way of writing it:
@@ -892,17 +899,20 @@ class NominatimGeocoder:
         params: dict[str, Any] = {"q": text, "format": "jsonv2", "limit": 1, "featureType": "state"}
         if iso2:
             params["countrycodes"] = iso2.lower()
-        response = self._get("search", params)
-        results = response.json() or []
+        results = self._get("search", params) or []
         return normalize_scalar(results[0].get("name")) if results else ""
 
 
 def nominatim_place(address: dict[str, Any]) -> dict[str, str]:
     """Nominatim's address parts as our place fields. The municipality is the smallest of its
-    local-government names: Mexico's municipios come back as `county`, a city as `city`. The state
-    is `state`, or a country's other first-level name."""
+    local-government names: a city, town or village, else Nominatim's `municipality`, else `county`.
+    Mexico's municipios come back as `county`. Nominatim's `municipality` is often the level above
+    the town: an Italian union of communes ("Unione Terre di Pianura" for Baricella), a Polish gmina
+    ("gmina Świecie" for Sulnówko). Read first, it put that name in batch 5's prompts and flagged
+    pages naming the town as in another municipality (7 December 2026). The state is `state`, or a
+    country's other first-level name."""
     municipality = next(
-        (normalize_scalar(address.get(key)) for key in ("municipality", "city", "town", "village", "county") if address.get(key)),
+        (normalize_scalar(address.get(key)) for key in ("city", "town", "village", "municipality", "county") if address.get(key)),
         "",
     )
     admin1 = next(

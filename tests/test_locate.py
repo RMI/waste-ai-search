@@ -1150,6 +1150,50 @@ def test_nominatim_tries_a_timed_out_or_refused_request_again():
     assert pauses[:2] == [5.0, 20.0]
 
 
+def test_nominatim_tries_a_server_error_or_an_answer_that_isnt_json_again():
+    """OpenStreetMap's 629, an HTML page its CDN sends a client it finds too busy, stopped batch 5's
+    town fill after 414 places (7 December 2026): requests doesn't raise it, so it was read as JSON."""
+    import requests
+
+    from waste_ai_search.locate import NominatimGeocoder
+
+    class Response:
+        def __init__(self, status, body):
+            self.status_code, self.body = status, body
+
+        def raise_for_status(self):
+            # As requests does: 600 and over isn't an error to it.
+            if 400 <= self.status_code < 600:
+                raise requests.HTTPError(str(self.status_code))
+
+        def json(self):
+            if isinstance(self.body, str):
+                raise requests.exceptions.JSONDecodeError("Expecting value", self.body, 1)
+            return self.body
+
+    answers = [Response(629, "\n<html>"), Response(503, {}), Response(200, "<html>"),
+               Response(200, {"address": {"town": "Hesse", "state": "Grand Est"}})]
+
+    class Session:
+        def get(self, *args, **kwargs):
+            return answers.pop(0)
+
+    pauses = []
+    geocoder = NominatimGeocoder(session=Session(), sleep=pauses.append, min_interval=0)
+    assert geocoder.reverse(48.69, 7.05) == {"municipality": "Hesse", "admin1": "Grand Est", "admin2": ""}
+    assert pauses == [5.0, 20.0, 60.0]
+
+    # Still refused after every retry: raised, even where the refusal's body is JSON.
+    for body in ("<html>", {"address": {"town": "Hesse"}}):
+        answers[:] = [Response(629, body)] * 4
+        with pytest.raises(requests.HTTPError):
+            geocoder.reverse(48.69, 7.05)
+    # A request that is wrong, not unlucky, isn't tried again.
+    answers[:] = [Response(400, {})]
+    with pytest.raises(requests.HTTPError):
+        geocoder.reverse(48.69, 7.05)
+
+
 def test_nominatim_gives_up_after_its_retries():
     import pytest
     import requests

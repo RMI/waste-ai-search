@@ -9,6 +9,8 @@ also asks an SME to check a source in another municipality of our state, and one
 """
 from __future__ import annotations
 
+import pytest
+
 import csv
 import json
 
@@ -41,6 +43,18 @@ def test_a_mexican_municipio_comes_back_as_the_county():
 def test_a_city_is_named_before_its_county():
     address = {"city": "Texcoco de Mora", "county": "Texcoco", "state": "Estado de México"}
     assert nominatim_place(address)["municipality"] == "Texcoco de Mora"
+
+
+@pytest.mark.parametrize("address, town", [
+    # Nominatim's municipality is the level above the town in Italy and Poland (batch 5).
+    ({"village": "Baricella", "municipality": "Unione Terre di Pianura", "county": "Bologna", "state": "Emilia-Romagna"}, "Baricella"),
+    ({"village": "Sulnówko", "municipality": "gmina Świecie", "county": "powiat świecki", "state": "województwo kujawsko-pomorskie"}, "Sulnówko"),
+    ({"town": "Świecie", "municipality": "gmina Świecie", "state": "województwo kujawsko-pomorskie"}, "Świecie"),
+    # Where there is no town, the municipality, then the county.
+    ({"municipality": "gmina Lipie", "county": "powiat kłobucki", "state": "województwo śląskie"}, "gmina Lipie"),
+])
+def test_the_town_is_named_before_the_union_or_gmina_above_it(address, town):
+    assert nominatim_place(address)["municipality"] == town
 
 
 def test_a_point_nowhere_has_no_place():

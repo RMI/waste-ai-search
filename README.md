@@ -962,13 +962,18 @@ AZURE_AI_AGENT_NAME=waste-ai-search-gpt-5-6-terra uv run waste-ai-search run \
 - Practise first, as for batch 4: about 50 sites drawn by country and area, searched with Terra
   and with Sol under their own run ids. Count, per country, how many of the pages each cites are
   in English (each source records its language). Spain's sites now search in English as well as
-  Spanish, like every EU country's (F46); if Spain's pages turn out to be Spanish as Mexico's
-  were, put Spain back under the Spanish-only rule.
+  Spanish, like every EU country's (F46). **Practice, 7 December** (50 sites, Terra, $11.62,
+  $0.23 a site): 46 sites gave 130 pages, and only one page, Indonesian, was in English; none of
+  Spain's 34 was. But Terra wrote 1 English and 2 coordinate queries in Spain's 100, so Mexico's
+  Spanish-only rule, which stopped English and coordinate searches that found nothing, would save
+  nothing here, and Spain is left as it is.
 - Seed the run first, so the town cache fills from the seed the batch will search: copy
   `outputs/runs/batch4-seed` to `outputs/runs/batch5` for the 16 November seed, or seed afresh
   from the database (on the VPN), which will move the counts a little.
 - France and Italy have many sites close together, so the town cache has many neighbours to look
-  up. Fill it the day before, one batch at a time.
+  up. Fill it the day before, one batch at a time, and search nothing while it runs: a search ends
+  by looking up the addresses its pages give, also on Nominatim. On 7 December the practice search
+  did, and OpenStreetMap refused both with its 629 page.
 
 ### What is actually searched — read this before a full run
 
