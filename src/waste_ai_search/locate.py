@@ -902,10 +902,14 @@ class NominatimGeocoder:
 
 def nominatim_place(address: dict[str, Any]) -> dict[str, str]:
     """Nominatim's address parts as our place fields. The municipality is the smallest of its
-    local-government names: Mexico's municipios come back as `county`, a city as `city`. The state
-    is `state`, or a country's other first-level name."""
+    local-government names: a city, town or village, else Nominatim's `municipality`, else `county`.
+    Mexico's municipios come back as `county`. Nominatim's `municipality` is often the level above
+    the town: an Italian union of communes ("Unione Terre di Pianura" for Baricella), a Polish gmina
+    ("gmina Świecie" for Sulnówko). Read first, it put that name in batch 5's prompts and flagged
+    pages naming the town as in another municipality (7 December 2026). The state is `state`, or a
+    country's other first-level name."""
     municipality = next(
-        (normalize_scalar(address.get(key)) for key in ("municipality", "city", "town", "village", "county") if address.get(key)),
+        (normalize_scalar(address.get(key)) for key in ("city", "town", "village", "municipality", "county") if address.get(key)),
         "",
     )
     admin1 = next(
