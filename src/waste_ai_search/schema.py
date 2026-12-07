@@ -741,8 +741,8 @@ RESOLUTION_VALUES = [
 LEAD_ROUTED_RESOLUTIONS = {"Conflict - lower credibility"}
 
 # What an SME decides of each site-source pair on the Site_Review tab (site_review.py): the source
-# is about this site of ours, about another site of ours (other_site_id says which), about a
-# landfill not in our database, or of no use.
+# is about this site of ours, about another facility (other_site_id says which of ours, where the
+# SME knows), about a landfill not in our database, or of no use.
 CORRECT_SITE = "Correct site"
 DIFFERENT_SITE = "Different site"
 NEW_SITE = "New site"

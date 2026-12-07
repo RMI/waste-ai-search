@@ -244,6 +244,8 @@ def test_sme_decisions_come_from_a_site_review_tab_since_the_approve_sources_pla
     sheet.append(["WAIREV-1-b", "1", "different site", 4])
     sheet.append(["WAIREV-1-c", "1", "New site", None])
     sheet.append(["WAIREV-1-d", "1", "Junk", None])
+    # Different site needn't say which of ours (4 December): still the wrong facility.
+    sheet.append(["WAIREV-1-e", "1", "Different site", None])
     sheet.append(["WAIREV-2-a", "2", None, None])
     path = tmp_path / "run_review.xlsx"
     workbook.save(path)
@@ -251,7 +253,9 @@ def test_sme_decisions_come_from_a_site_review_tab_since_the_approve_sources_pla
     run = ny.load_run("batch1", ny.local_reader(_fake_run(tmp_path / "batch1")))
     run.sme = ny.read_review_workbook(path)
     rows = {row["site_id"]: row for row in ny.site_rows(run)}
-    assert (rows["1"]["sme_validated"], rows["1"]["sme_rejected"], rows["1"]["sme_wrong_facility"]) == (1, 3, 2)
+    assert (rows["1"]["sme_validated"], rows["1"]["sme_rejected"], rows["1"]["sme_wrong_facility"]) == (1, 4, 3)
+    reasons = [row["rejection_reason"] for row in run.sme]
+    assert reasons[1] == "Wrong facility - another site in our database" and reasons[4] == "Wrong facility - not ours"
     assert (rows["2"]["sme_validated"], rows["2"]["sme_rejected"]) == (0, 0)
 
 

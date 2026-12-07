@@ -1562,7 +1562,7 @@ Pick `decision` from its dropdown:
 | `decision` | When | What happens |
 |---|---|---|
 | **Correct site** | The source is about this site of ours. | Its values load here: everything in `attributes`, a line marked *(check independently)* once its ↳ row is Correct, unless a flag says a better-tier value for the same field loads instead. |
-| **Different site** | It is about another site of ours. Put that site's id in `other_site_id`. | Its values load at that site, where that site's fields are empty. |
+| **Different site** | It is about another landfill, not ours. If you know which of our sites it is, put its id in `other_site_id`; you needn't look it up. | With `other_site_id`, its values load at that site, where that site's fields are empty. Without, nothing loads. |
 | **New site** | It is about a landfill that isn't in our database. | Nothing loads. The source is listed in `new_facility_candidates.csv` for ingestion. |
 | **Junk** | The source is no use: it isn't about one facility, or you can't tell which. | Nothing loads. |
 | *(blank)* | Not decided yet. | Nothing loads yet. |
@@ -1572,7 +1572,7 @@ Pick `decision` from its dropdown:
   attribute and year), and the other decisions load none. Where an auto-approved source you don't
   see here would win, a flag says so.
 - **A source giving only one value to check has no ↳ row.** Its own row checks the value: Correct
-  site or Different site says the value is right too. If it is wrong, type the right one in
+  site, or Different site with `other_site_id`, says the value is right too. If it is wrong, type the right one in
   `corrected_value`, which then loads instead; if you don't know it, pick Junk.
 - **Any other wrong value is corrected on the page's own row** (Yuchen, 6 November): pick Correct
   site, and in `corrected_value` write it as `attributes` does, with the right value:
@@ -1583,8 +1583,9 @@ Pick `decision` from its dropdown:
 - **A corrected value may have another year** than the page gave, wherever it is typed: on a ↳ row
   `15000 (2021)`, on a page row `... = Renewable Natural Gas (2020)`. It loads at that year, where
   our field is empty for it.
-- **If it is about another of our sites but you can't tell which,** leave `decision` blank and say so
-  in `notes`. A Different site with no `other_site_id` can't be read back.
+- **If it isn't about our site, Different site is enough** (Hugh, 4 December). Finding which of our
+  sites it is about is optional: batch 3's reviewers left all 45 of theirs without an id, and their
+  ↳ rows grey out, as under Junk, since nothing of the page loads.
 - **A renamed site is fine.** The question is whether it is the same facility, not the same name.
 - **A page may name the site only by its town** ("basurero municipal de Tolcayuca"). It is ours
   unless it mentions a replacement or another place, or we hold another site in that town, as the
@@ -1600,7 +1601,7 @@ Edit only these columns; everything else is read-only:
 | Column | Enter |
 |---|---|
 | `decision` | `Correct site`, `Different site`, `New site` or `Junk` (dropdown) |
-| `other_site_id` | Only for Different site: the id of the site of ours the source is about. Not this row's own site, and only a site in the run's seed |
+| `other_site_id` | Optional, and only for Different site: the id of the site of ours the source is about, if you know it. Not this row's own site, and only a site in the run's seed |
 | `reviewer` | Your name |
 | `reviewed_date` | The date |
 | `notes` | Anything worth knowing, especially where you left the decision blank |
@@ -1621,6 +1622,7 @@ in a decision don't matter, and a site id Excel stored as a number is read as an
 | Auto-approved, no decision | Its values, at the site searched |
 | Correct site | Its values, at the site searched |
 | Different site, with `other_site_id` | Its values, at that site, where that site's fields are empty. Values not used only because they confirm or would change ours at the site searched are weighed again there, since that says nothing of the other site |
+| Different site, no `other_site_id` | Nothing. The source is about another facility, and the SME needn't say which |
 | New site | Nothing. The source is added to `new_facility_candidates.csv` once, with our nearest site where it gives a location |
 | Junk | Nothing |
 | For SME review, no decision | Nothing yet |
@@ -1633,11 +1635,12 @@ It writes `accepted_values.csv` for ingestion, and fills `found_values.csv`'s `s
 `Different site (900)`) and `loaded` (`yes`, or `no` where another value was picked for the same
 site, attribute and year). It prints what it did: the decisions by type, the pairs not yet decided,
 the values to load (auto-approved and SME-approved), the accepted values not loaded, and the new
-sites added.
+sites added. It counts the Different site decisions with no `other_site_id` apart, since they load
+nothing.
 
 **It stops, and writes nothing, on a decision it can't read back,** naming every row at fault: one
-that isn't Correct site, Different site, New site or Junk; a Different site with no
-`other_site_id`, one not in the run's seed, or the row's own site; an `other_site_id` beside
+that isn't Correct site, Different site, New site or Junk; a Different site whose `other_site_id`
+isn't in the run's seed, or is the row's own site; an `other_site_id` beside
 another decision; a filled row with no `review_id`; or two rows deciding one pair two ways.
 
 **It applies, but points out, a Different site worth a second look:** one in another country than

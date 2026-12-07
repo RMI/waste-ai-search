@@ -1,7 +1,7 @@
 """accept-reviews loads what SMEs approve: the pairs, and the key values under them (accept_reviews.py).
 
 Step 4 of the approve-sources plan, as the key-values plan changed it. SMEs decide each site-source
-pair on the Site_Review tab: Correct site, Different site (with other_site_id), New site or Junk; and
+pair on the Site_Review tab: Correct site, Different site (other_site_id optional), New site or Junk; and
 each key value of a Tier 3-5 pair on its own row: Correct, or Wrong with an optional corrected_value.
 accept-reviews reads the decisions back by review_id (and check, for a value row), applies them to
 found_values.csv's rows, picks one value per site, attribute and year where accepted values disagree,
@@ -212,6 +212,8 @@ CLOSURE = source("https://news.example/closure", "Springfield Landfill", values=
     ({"decision": JUNK, "corrected_value": "2041"}, None, "Wrong"),
     ({"corrected_value": "2041"}, None, "Wrong"),
     ({"decision": JUNK}, None, ""),
+    # Not our site, and the SME doesn't say which: the value is neither right nor wrong here.
+    ({"decision": DIFFERENT_SITE}, None, ""),
 ])
 def test_a_pages_one_key_value_is_decided_by_the_pages_own_decision(tmp_path, cells, loads, value_decision):
     run_dir = arbitrate(tmp_path, [BRADY], {"13413": [CLOSURE]})
@@ -328,6 +330,7 @@ def test_a_corrected_year_where_we_hold_a_value_loads_nothing_and_is_said(tmp_pa
 ])
 @pytest.mark.parametrize("decision, says", [
     (JUNK, "its source is Junk, so it loads nothing."),
+    (DIFFERENT_SITE, "its source is Different site with no other_site_id, so it loads nothing."),
     (None, "its source has no decision yet, so it loads nothing until it has one."),
 ])
 def test_a_correction_on_a_rejected_or_undecided_page_is_said_and_loads_nothing(tmp_path, page, corrected, check, decision, says):
@@ -519,6 +522,18 @@ def test_value_decisions_are_read_by_review_id_and_check(tmp_path):
     assert decision.review_id.startswith("WAIREV-13413-")
 
 
+def test_correct_site_copied_down_onto_a_value_row_is_correct_and_anything_else_stops_it(tmp_path):
+    """Batch 3's row 13: the page's Correct site copied onto its ↳ row says the value is right."""
+    run_dir = arbitrate(tmp_path, [BRADY], {"13413": [NEWS]})
+    decide(run_dir, {(NEWS["url"], "closing_year"): {"decision": "correct site"}})
+    [decision] = read_value_decisions(run_dir / "run_review.xlsx").values()
+    assert (decision.check, decision.decision) == ("closing_year", "Correct")
+
+    decide(run_dir, {(NEWS["url"], "closing_year"): {"decision": JUNK}})
+    with pytest.raises(ReviewError, match="'Junk' is not a decision for a value. Pick Correct or Wrong."):
+        read_value_decisions(run_dir / "run_review.xlsx")
+
+
 def test_a_different_site_worth_a_second_look_is_applied_and_said(tmp_path, capsys):
     """The seed holds our whole database, so a mistyped other_site_id is still a site of ours, in any
     country. A site in another country, one the run didn't search, or one far from where the source
@@ -568,6 +583,31 @@ def test_different_site_loads_the_values_at_that_site_only_where_its_fields_are_
         "opening_year": ("13413", "Different site (900)", "yes"),
         "closing_year": ("13413", "Different site (900)", ""),
     }
+
+
+def test_a_different_site_with_no_other_site_id_loads_nothing_and_is_counted(tmp_path, capsys):
+    """An SME who sees a page isn't about our site says Different site, and needn't find which of our
+    sites it is about (Hugh, 4 December: batch 3's reviewers left all 45 of theirs blank). Nothing of
+    it loads, anywhere; it isn't a new site; and a value decided under it is said, as under Junk."""
+    run_dir = arbitrate(tmp_path, [BRADY, NEARBY], {"13413": [PERMIT, NEWS]})
+    decide(run_dir, {
+        PERMIT["url"]: {"decision": CORRECT_SITE, **SME},
+        NEWS["url"]: {"decision": DIFFERENT_SITE, "notes": "The page is about a landfill in Springfield.", **SME},
+        (NEWS["url"], "closing_year"): {"decision": "Correct"},
+    })
+    capsys.readouterr()
+    result = accept_reviews(run_dir, run_dir / "run_review.xlsx")
+    out = capsys.readouterr().out
+
+    assert [(r["site_id"], r["attribute_name"]) for r in accepted(run_dir)] == [("13413", "facility_type")]
+    news = {(r["sme_decision"], r["loaded"]) for r in found(run_dir) if r["source_url"] == NEWS["url"]}
+    assert news == {(DIFFERENT_SITE, "")}
+    assert rows(run_dir / "new_facility_candidates.csv") == []
+    assert result.warnings == []
+    assert any("(closing_year): its source is Different site with no other_site_id, so it loads nothing." in w
+               for w in result.value_warnings)
+    assert "Decisions read from" in out and "(Correct site 1, Different site 1)" in out
+    assert "Of the Different site decisions, 1 don't say which of our sites, so load nothing" in out
 
 
 def test_new_site_loads_nothing_and_lists_the_source_once(tmp_path):
@@ -832,7 +872,6 @@ def test_a_value_whose_row_the_reviewed_workbook_doesnt_have_is_said_and_loads_n
 @pytest.mark.parametrize("cells, says", [
     ({"decision": "Approve"}, "row 3 (WAIREV-13413-"),
     ({"decision": "Approve"}, "'Approve' is not a decision. Pick one of Correct site, Different site, New site, Junk."),
-    ({"decision": DIFFERENT_SITE}, "Different site needs the id of the site it is about in other_site_id."),
     ({"decision": DIFFERENT_SITE, "other_site_id": "12345"}, "other_site_id 12345 is not a site in the run's seed.csv."),
     ({"decision": DIFFERENT_SITE, "other_site_id": "13413"}, "other_site_id 13413 is this row's own site. Pick Correct site instead."),
     ({"decision": CORRECT_SITE, "other_site_id": "900"}, "only Different site takes one, and the decision is Correct site."),

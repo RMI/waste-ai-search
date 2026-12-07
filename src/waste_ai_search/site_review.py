@@ -17,6 +17,7 @@ where it places it, the flags, and what approving it would load. Its decision:
 |---|---|
 | Correct site | Its values load at this site; a key value only once marked Correct. |
 | Different site, with other_site_id | Its values load at that site, where its fields are empty; a key value only once marked Correct. |
+| Different site, no other_site_id | Nothing loads. The SME needn't find which of our sites it is about. |
 | New site | Nothing loads. The source is listed in new_facility_candidates.csv. |
 | Junk | Nothing loads. |
 | Blank | Nothing yet. |
