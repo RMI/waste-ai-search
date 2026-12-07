@@ -1150,6 +1150,46 @@ def test_nominatim_tries_a_timed_out_or_refused_request_again():
     assert pauses[:2] == [5.0, 20.0]
 
 
+def test_nominatim_tries_a_server_error_or_an_answer_that_isnt_json_again():
+    """An answer that wasn't JSON stopped batch 5's town fill after 414 places (7 December 2026)."""
+    import requests
+
+    from waste_ai_search.locate import NominatimGeocoder
+
+    class Response:
+        def __init__(self, status, body):
+            self.status_code, self.body = status, body
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise requests.HTTPError(str(self.status_code))
+
+        def json(self):
+            if isinstance(self.body, str):
+                raise requests.exceptions.JSONDecodeError("Expecting value", self.body, 1)
+            return self.body
+
+    answers = [Response(200, "\n<html>"), Response(503, {}), Response(200, {"address": {"town": "Hesse", "state": "Grand Est"}})]
+
+    class Session:
+        def get(self, *args, **kwargs):
+            return answers.pop(0)
+
+    pauses = []
+    geocoder = NominatimGeocoder(session=Session(), sleep=pauses.append, min_interval=0)
+    assert geocoder.reverse(48.69, 7.05) == {"municipality": "Hesse", "admin1": "Grand Est", "admin2": ""}
+    assert pauses == [5.0, 20.0]
+
+    # Still garbled after every retry: raised, as before.
+    answers[:] = [Response(200, "<html>")] * 4
+    with pytest.raises(ValueError):
+        geocoder.reverse(48.69, 7.05)
+    # A request that is wrong, not unlucky, isn't tried again.
+    answers[:] = [Response(400, {})]
+    with pytest.raises(requests.HTTPError):
+        geocoder.reverse(48.69, 7.05)
+
+
 def test_nominatim_gives_up_after_its_retries():
     import pytest
     import requests
