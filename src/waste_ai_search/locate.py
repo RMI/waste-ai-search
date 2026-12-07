@@ -848,13 +848,14 @@ class NominatimGeocoder:
     # A timed-out or refused (429) request is tried again after these pauses, in seconds. The public
     # instance does both now and then; unretried, one stopped a 47-site batch 4 practice run while
     # it looked up our other sites' towns, before anything was searched (16 November 2026). So is a
-    # server error (5xx), or an answer that isn't JSON: one stopped batch 5's town fill after 414
-    # places (7 December 2026).
+    # server error (5xx), and OpenStreetMap's 629, an HTML page its CDN sends a client it finds too
+    # busy, which requests doesn't count as an error: read as JSON, one stopped batch 5's town fill
+    # after 414 places (7 December 2026), when the practice search's address lookups overlapped it.
     RETRY_PAUSES = (5.0, 20.0, 60.0)
 
     def _get(self, path: str, params: dict[str, Any]) -> Any:
         """GET a Nominatim endpoint at one request a second and return its JSON, retrying a
-        timeout, a dropped connection, a 429, a server error or an answer that isn't JSON
+        timeout, a dropped connection, a 429, a 5xx or 629, or an answer that isn't JSON
         (RETRY_PAUSES). Any other failure is raised at once."""
         import requests
 

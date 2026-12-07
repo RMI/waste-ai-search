@@ -1151,7 +1151,8 @@ def test_nominatim_tries_a_timed_out_or_refused_request_again():
 
 
 def test_nominatim_tries_a_server_error_or_an_answer_that_isnt_json_again():
-    """An answer that wasn't JSON stopped batch 5's town fill after 414 places (7 December 2026)."""
+    """OpenStreetMap's 629, an HTML page its CDN sends a client it finds too busy, stopped batch 5's
+    town fill after 414 places (7 December 2026): requests doesn't raise it, so it was read as JSON."""
     import requests
 
     from waste_ai_search.locate import NominatimGeocoder
@@ -1161,7 +1162,8 @@ def test_nominatim_tries_a_server_error_or_an_answer_that_isnt_json_again():
             self.status_code, self.body = status, body
 
         def raise_for_status(self):
-            if self.status_code >= 400:
+            # As requests does: 600 and over isn't an error to it.
+            if 400 <= self.status_code < 600:
                 raise requests.HTTPError(str(self.status_code))
 
         def json(self):
@@ -1169,7 +1171,8 @@ def test_nominatim_tries_a_server_error_or_an_answer_that_isnt_json_again():
                 raise requests.exceptions.JSONDecodeError("Expecting value", self.body, 1)
             return self.body
 
-    answers = [Response(200, "\n<html>"), Response(503, {}), Response(200, {"address": {"town": "Hesse", "state": "Grand Est"}})]
+    answers = [Response(629, "\n<html>"), Response(503, {}), Response(200, "<html>"),
+               Response(200, {"address": {"town": "Hesse", "state": "Grand Est"}})]
 
     class Session:
         def get(self, *args, **kwargs):
@@ -1178,10 +1181,10 @@ def test_nominatim_tries_a_server_error_or_an_answer_that_isnt_json_again():
     pauses = []
     geocoder = NominatimGeocoder(session=Session(), sleep=pauses.append, min_interval=0)
     assert geocoder.reverse(48.69, 7.05) == {"municipality": "Hesse", "admin1": "Grand Est", "admin2": ""}
-    assert pauses == [5.0, 20.0]
+    assert pauses == [5.0, 20.0, 60.0]
 
-    # Still garbled after every retry: raised, as before.
-    answers[:] = [Response(200, "<html>")] * 4
+    # Still refused after every retry: raised, as before.
+    answers[:] = [Response(629, "<html>")] * 4
     with pytest.raises(ValueError):
         geocoder.reverse(48.69, 7.05)
     # A request that is wrong, not unlucky, isn't tried again.
