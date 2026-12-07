@@ -48,6 +48,13 @@ def test_a_grid_reference_counts_for_a_uk_site():
     assert finding.kind == GRID_REFERENCE and finding.km < 5
 
 
+def test_utm_metres_on_a_page_are_not_looked_for():
+    # Copilot on #46: the locate step reads them from what a source states; a whole page's pairs of
+    # long numbers are as often a permit or a phone number, so this measurement leaves them out.
+    colmenar_viejo = Site((40.664071, -3.72797), "ESP")
+    assert find_location("Coordenadas UTM huso 30: X = 437.750, Y = 4.501.412.", [colmenar_viejo]) is None
+
+
 def test_a_street_address_and_a_lot_and_concession_count():
     assert find_location("The landfill is at 4800 Old Highway 99, Abbotsford.", [OTAIHANGA]).kind == STREET_ADDRESS
     assert find_location("Located on Lot 12, Concession 4, Township of Osgoode.", [OTTAWA]).kind == STREET_ADDRESS

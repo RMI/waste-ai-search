@@ -731,7 +731,8 @@ def parse_projected(
     text: str, iso3: str = "", near: tuple[float, float] | None = None, strict: bool = False
 ) -> Located | None:
     """Metres in UTM, where the text says UTM or the country writes it bare (BARE_UTM_ISO3), or in
-    France's Lambert grids; None if the text holds neither."""
+    France's Lambert grids; None if the text holds neither. A grid the text names wins over the one
+    its country uses: "zone 31 500000 4800000" from a French source is UTM."""
     metres = _grid_metres(text)
     if metres is None:
         return None
@@ -741,11 +742,13 @@ def parse_projected(
         zone = _NAMED_ZONE.search(text) or _LONE_ZONE.search(text)
         if not _only_labels(text, spans + ([zone.span()] if zone else [])):
             return None
-    if iso3 == "FRA" or _LAMBERT_93.search(text) or _LAMBERT_II.search(text):
-        located = parse_lambert(easting, northing, text)
-        if located is not None or not _UTM_LABEL.search(text):
-            return located
-    if _UTM_LABEL.search(text) or _NAMED_ZONE.search(text) or iso3 in BARE_UTM_ISO3:
+    if _LAMBERT_93.search(text) or _LAMBERT_II.search(text):
+        return parse_lambert(easting, northing, text)
+    if _UTM_LABEL.search(text) or _NAMED_ZONE.search(text):
+        return parse_utm(easting, northing, text, near)
+    if iso3 == "FRA":
+        return parse_lambert(easting, northing, text)
+    if iso3 in BARE_UTM_ISO3:
         return parse_utm(easting, northing, text, near)
     return None
 

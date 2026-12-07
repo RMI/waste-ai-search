@@ -943,6 +943,15 @@ def test_utm_in_the_southern_hemisphere_and_in_ed50():
     assert 0.08 < haversine_km(*on_ed50.point, *as_etrs89.point) < 0.3
 
 
+def test_a_grid_the_text_names_wins_over_the_country_s():
+    # Copilot on #46: a French source's UTM, zone given, was taken for Lambert or left unread.
+    easting, northing = _projected("EPSG:32631", 43.35, 3.0)
+    for text in (f"zone 31 {easting:.0f} {northing:.0f}", f"UTM 31T {easting:.0f} {northing:.0f}"):
+        near(parse_point(text, "FRA", near=(43.3, 3.1)), 43.35, 3.0, metres=2)
+    # And a Spanish source's Lambert-93, named, is Lambert-93.
+    near(parse_point("1227419.0 , 6124273.0 (Lambert 93)", "ESP"), 42.02751, 9.36300, metres=50)
+
+
 def test_bare_metres_are_read_as_utm_only_in_spain_and_lambert_only_in_france():
     assert parse_point("438598- 4501749", "ITA", near=(40.66, -3.73)) is None
     assert parse_point("UTM 33 438598 4501749", "ITA", near=(40.66, 14.0)).basis == GRID_REFERENCE
