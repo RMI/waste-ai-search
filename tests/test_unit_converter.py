@@ -194,6 +194,9 @@ def test_german_russian_and_turkish_units_are_read(attribute, value, unit, expec
         ("area_square_meters", "45000", "metri quadri", "45000"),
         ("waste_in_place_metric_tonnes", "2", "mln di tonnellate", "2000000"),
         ("annual_incoming_waste_metric_tonnes", "80000", "tonn./anno", "80000"),
+        # Methane by volume, at 0.679 kg/m3, with Nmc as Italian permits write Nm3.
+        ("gccs_ch4_collected_metric_tonnes", "1000000", "mc CH4/anno", "679"),
+        ("gccs_ch4_collected_metric_tonnes", "1000000", "Nmc CH4/anno", "679"),
         ("annual_incoming_waste_metric_tonnes", "80000", "tones/any", "80000"),
         ("area_square_meters", "12", "hectàrees", "120000"),
         ("area_square_meters", "5000", "metres quadrats", "5000"),

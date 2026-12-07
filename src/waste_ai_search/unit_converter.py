@@ -576,7 +576,7 @@ def detect_unit_text(value: str, unit: str) -> str:
 # units (30 October 2026). Spanish, Portuguese, French, Italian and German, for batches 3 to 5; read
 # with accents taken off. Order matters: square and cubic metres before metres. Batch 5 adds Catalan
 # (tones, metres quadrats, hectàrees), Italian shorthand (tonn., metri quadri, mq for square metres
-# and mc for cubic), Polish (tona and its forms, metrów kwadratowych, hektarów; Mg is read in
+# and mc, or Nmc at normal conditions, for cubic), Polish (tona and its forms, metrów kwadratowych, hektarów; Mg is read in
 # normalize_unit_text), Indonesian (meter persegi, meter kubik) and Chinese (吨, 平方米, 公顷, 亩).
 _FOREIGN_UNITS = [
     (r"\b(?:toneladas?|tonnellat[ae]|tonnen|tones|tonn|ton(?:a|y|ach|ami|e))(?:\s+metricas?)?\b", "tonnes"),
@@ -588,7 +588,7 @@ _FOREIGN_UNITS = [
     (r"\b(?:metros?|metres?|metri)\s+(?:cuadrados?|quadrados?|carres?|quadrati|quadri|quadrats?)\b|\bquadratmeter\b"
      r"|\bmetr(?:y|ow|a)?\s+kwadratow\w*|\bmeter\s+persegi\b|\bmq\b", "square meters"),
     (r"\b(?:metros?|metres?|metri)\s+(?:cubicos?|cubes?|cubi|cubics?)\b|\bkubikmeter\b"
-     r"|\bmetr(?:y|ow|a)?\s+szescienn\w*|\bmeter\s+kubik\b|\bmc\b", "cubic meters"),
+     r"|\bmetr(?:y|ow|a)?\s+szescienn\w*|\bmeter\s+kubik\b|\bn?mc\b", "cubic meters"),
     (r"\b(?:hectare(?:as?|es)|ettar[io]|hektar(?:en|e|y|ow|ach|ami)?)\b", "hectares"),
     # Chinese, which has no spaces between words, so matched without word boundaries and spaced out.
     # 万 and 亿 (ten thousand, a hundred million) are magnitudes (_MAGNITUDES); 亩, the mu, is a
