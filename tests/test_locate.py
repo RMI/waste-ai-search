@@ -1183,10 +1183,11 @@ def test_nominatim_tries_a_server_error_or_an_answer_that_isnt_json_again():
     assert geocoder.reverse(48.69, 7.05) == {"municipality": "Hesse", "admin1": "Grand Est", "admin2": ""}
     assert pauses == [5.0, 20.0, 60.0]
 
-    # Still refused after every retry: raised, as before.
-    answers[:] = [Response(629, "<html>")] * 4
-    with pytest.raises(ValueError):
-        geocoder.reverse(48.69, 7.05)
+    # Still refused after every retry: raised, even where the refusal's body is JSON.
+    for body in ("<html>", {"address": {"town": "Hesse"}}):
+        answers[:] = [Response(629, body)] * 4
+        with pytest.raises(requests.HTTPError):
+            geocoder.reverse(48.69, 7.05)
     # A request that is wrong, not unlucky, isn't tried again.
     answers[:] = [Response(400, {})]
     with pytest.raises(requests.HTTPError):

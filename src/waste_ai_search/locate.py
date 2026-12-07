@@ -869,7 +869,10 @@ class NominatimGeocoder:
                 if (status == 429 or status >= 500) and pause is not None:
                     self.sleep(pause)
                     continue
-                response.raise_for_status()
+                if status >= 400:
+                    # Not raise_for_status, which leaves out 600 and over, the 629 among them: a
+                    # refusal must never be read as an answer, whatever its body.
+                    raise requests.HTTPError(f"{status} from Nominatim {path}", response=response)
                 return response.json()
             except (requests.Timeout, requests.ConnectionError, ValueError):
                 # requests' JSONDecodeError is a ValueError.
