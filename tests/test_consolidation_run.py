@@ -13,7 +13,7 @@ import waste_ai_search.db as db
 from waste_ai_search.consolidation_run import RUNS_SQL, choose_run
 
 
-def _row(run_id, strategy="legacy_replica_v1", linkage="legacy_replica_v1", created=None, rows=44260):
+def _row(run_id, strategy="precise_v1", linkage="precise_v1", created=None, rows=44260):
     return {
         "consolidation_run_id": run_id,
         "consolidation_strategy": strategy,
@@ -38,7 +38,7 @@ def test_the_newest_run_of_the_agreed_strategy_wins_over_a_newer_experiment():
     assert run.entity_linkage_run_id == "link-newest"
     assert run.created == "2026-10-13T16:00:00"
     assert run.rows == 44260
-    assert "newest of 2 legacy_replica_v1/legacy_replica_v1 run(s), out of 3" in run.chosen_by
+    assert "newest of 2 precise_v1/precise_v1 run(s), out of 3" in run.chosen_by
 
 
 def test_a_pinned_run_is_read_whatever_its_strategy():
@@ -58,8 +58,14 @@ def test_the_strategies_can_be_set():
 
 
 def test_no_run_of_the_strategy_stops_the_run_and_says_what_is_there():
-    with pytest.raises(RuntimeError, match="legacy_replica_v1/exact_name_v1, legacy_replica_v1/legacy_replica_v1"):
-        choose_run(RUNS, environ={"CONSOLIDATION_STRATEGY": "precise_v1"})
+    with pytest.raises(RuntimeError, match="precise_v1/exact_name_v1, precise_v1/precise_v1"):
+        choose_run(RUNS, environ={"CONSOLIDATION_STRATEGY": "legacy_replica_v1"})
+
+
+def test_the_default_is_the_strategy_climate_trace_reads():
+    """Dev's 15 December 2026 rebuild holds one precise_v1 run and no legacy_replica_v1 one."""
+    run = choose_run([_row("bfd7b265")], environ={})
+    assert run.run_id == "bfd7b265"
 
 
 def test_an_empty_table_stops_the_run():
