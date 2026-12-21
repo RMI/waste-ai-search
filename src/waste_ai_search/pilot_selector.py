@@ -36,17 +36,25 @@ GENERIC_EXACT_NAMES = {
     "resident farms",
     # Batches 2 and 6: one word for a dump, untranslated (Bulgaria's "Depo").
     "depo",
+    # The 15 December 2026 seed: a word or description in place of a name. Serbian "Glavna" (main),
+    # Argentina's "Predio" (a plot), Guinea's "Composte", Tunisia's "Ex-Warehouse" (مخزن سابق),
+    # Kazakhstan's "Landfill-Complex" (Свалка-Комплекс), Czechia's "Technical services of the
+    # city" (technické služby města), which names no city, and its bare "sandpit" (pískovna).
+    "glavna", "predio", "composte", "ex-warehouse", "landfill-complex", "technical services of the city",
+    "sandpit",
 }
 
 # Batches 2 and 6: machine translations that turn a word for a dump into an everyday thing, so the
 # words below can't read them: Spanish "Basurero" (a dump) became "Trash can" at 3 sites and
 # Ukrainian "Нелегальний смітник" "Illegal trash can"; Algeria's Arabic "مفرغة عمومية" (a public
-# dump) became "General dispenser". Each is read as the kind of site it means.
+# dump) became "General dispenser", and Belgium's French "Décharge" (a dump) "Discharge". Each is
+# read as the kind of site it means.
 MISTRANSLATED_PHRASES = {
     "trash can": "dump",
     "trash cans": "dump",
     "garbage can": "dump",
     "dispenser": "dump",
+    "discharge": "dump",
 }
 # Batch 6: words that end in a word for a landfill and are a landfill too, as German, Scandinavian,
 # Finnish, Hungarian and Dutch join words ("Reststoffdeponie", "Maankaatopaikka", "Hulladéklerakó").
@@ -137,6 +145,13 @@ GENERIC_TOKENS = {
     "χωματερή", "χωματερη", "χυτα", "χυτυ", "χαδα", "απορριμμάτων",
     # Albanian (Kosovo): deponia, mbeturina. Malay: tapak pelupusan, a disposal site.
     "deponia", "mbeturina", "mbeturinave", "pelupusan",
+    # The 15 December 2026 seed: Portugal's ecocentro (a recycling drop-off), Tunisia's "Bassin
+    # Margine" (an olive mill's wastewater pond) and Ukraine's "Settling tanks".
+    "ecocentro", "ecocentros", "bassin", "bassins", "tank", "tanks",
+    # And Moldova's "Gunoieriște", Greece's ΧΥΤΑ in Latin letters ("XYTA"), and German words for a
+    # recycling yard and a green-waste composting plant, one word each.
+    "gunoieriște", "gunoieriste", "gunoierişte", "xyta", "xyty", "xada", "altstoffsammelzentrum",
+    "altstoffsammelstelle", "kompostierungsanlage", "grünkompostierungsanlage",
 }
 
 # Words that, beside a generic word, only say what kind of site it is ("Municipal Landfill",
@@ -231,6 +246,11 @@ GENERIC_QUALIFIERS = {
     "sanitário", "sanitario", "resíduos", "não", "nao", "perigosos", "urbano", "gestão", "gestao",
     "ambiental", "tmb",
     "buvęs", "buves", "regioninis", "regioninio",
+    # The 15 December 2026 seed: "Mineral landfill" (Austria's Mineralstoffdeponie), "Settling
+    # tanks", and Romania's "Deșeuri chimice" (chemical waste) and "Depozit temporar deșeuri".
+    "mineral", "settling", "chemical", "chimice", "temporar", "temporară", "temporara",
+    # Luxembourg's "tires, plastics, big trash".
+    "tires", "tyres", "plastics", "big",
 }
 
 # Two-letter words that say nothing about which site it is: articles and prepositions (English,

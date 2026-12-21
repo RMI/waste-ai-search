@@ -66,6 +66,10 @@ NO_NAME_PHRASES = {"no name", "noname", "unnamed", "sin nombre", "confidential"}
 SURVEY_NOTE_PHRASES = (
     "update the tag", "after survey", "fixme",
     "clarify", "looks like", "not valid", "incomprehensible", "no longer in use", "what is being",
+    # A mapper's note on the outline, as one Philippine site is named (15 December 2026 seed).
+    "geometry is estimated", "estimated from imagery",
+    # "Disused like all trash landfills in Switzerland".
+    "like all",
 )
 # One letter ("L", from л).
 SINGLE_CHARACTER = re.compile(r"^\w$")
@@ -79,8 +83,10 @@ STREET_WORDS = re.compile(r"(проспект|шоссе|улица|переул
 STATE_WORDS = {
     "closed", "reclaimed", "recultivated", "inactive", "inoperative", "abandoned", "mothballed",
     "former", "old", "operating", "active", "illegal",
+    # South Africa's "Closed for rehabilitation" (15 December 2026 seed).
+    "rehabilitation", "rehabilitated", "disused",
 }
-STATE_NOTE_JOINS = {"in", "and", "since", "until", "from"}
+STATE_NOTE_JOINS = {"in", "and", "since", "until", "from", "for"}
 YEAR = re.compile(r"^(?:1[89]|20)\d\d$")
 URL = re.compile(r"(https?://|www\.)", re.IGNORECASE)
 # Digits and separators only, e.g. "4000" or "12/3".
@@ -94,7 +100,12 @@ MINING_WORDS = re.compile(
     r"\b(blades?|terrikons?|overburden|spoil|slag|gangue|waste rock|tailings (?:ponds?|dams?|storage)"
     # Batches 2 and 6: South Africa's coal "Discard Dump" at "Durban Navigation Collieries", and
     # Uzbekistan's "Кучное выщелачивание", heap leaching, translated.
-    r"|discard dumps?|collier(?:y|ies)|heap leach\w*)\b",
+    r"|discard dumps?|collier(?:y|ies)|heap leach\w*"
+    # The 15 December 2026 seed: Finland's "Primary leaching" and "Roaster" (a mine's leach heap
+    # and a smelter's roasting residue), Ukraine's "Phosphate forest" (a phosphogypsum heap), a
+    # Dutch "Tar pit" and a dredged-sludge depot. Not "sandpit": like a quarry, many landfills fill
+    # one and are named after it ("Oatslie Sandpit Landfill Site").
+    r"|leach(?:ing)?|roaster|tar pit|dredg\w*|phosphate|phosphogypsum)\b",
     re.IGNORECASE,
 )
 # German Halde (a mining heap: "Halde 311", "Eduardschachthalde", but not a Müllhalde, a rubbish
@@ -111,7 +122,12 @@ MINING_ORIGINAL_WORDS = re.compile(
     # Bulgarian насипище, Swedish gråberg (waste rock), Portuguese escombreira, and the relave
     # (tailings) of Chile, Peru and Bolivia; Russian выщелачивание (heap leaching).
     r"|\bhald[aăy]\b|\bsteril\b|\bzgur[aă]\b|\bodval\w*|meddőhány|meddohany|jalovi[šs]|насипищ"
-    r"|gråberg|graberg|gruvavfall|escombreira|\brelaves?\b|выщелачивани)",
+    r"|gråberg|graberg|gruvavfall|escombreira|\brelaves?\b|выщелачивани"
+    # The 15 December 2026 seed's originals of those, and Ukraine's ГОК and ГЗК (a mining and
+    # processing combine: "ІнГОК", 503 ha) and шахта and рудник (a mine shaft, a mine), Romania's
+    # haldină (a heap) and Denmark's slaggeplads (a slag yard).
+    r"|liuotus|pasute\w*|teerput|baggerspecie\w*|г[зо]к\b|\bшахта\b|\bрудник\w*"
+    r"|фосфат\w*|haldin\w*|slagge\w*)",
     re.IGNORECASE,
 )
 # An OSM owner tag where the name should be: "Owned by Kaolin AD", "Owned by "Asarel Medet"", which
