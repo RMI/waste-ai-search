@@ -68,12 +68,16 @@ PART_SEPARATOR = "|"
 VALUE_FIELDS = [
     "attribute_name", "value", "unit", "value_basis", "confidence_score", "value_date",
     "evidence_summary", "search_terms_used", "quoted_evidence_short",
+    # The quote in English, where it isn't (batches 2 and 6 on; Hugh, 21 December 2026).
+    "quoted_evidence_english",
     # Only a closing_year can be planned; responses before the key-values plan don't give it.
     "planned",
     # Only an incoming waste amount can be not municipal; responses before 30 October 2026 don't
     # give it.
     "not_municipal",
 ]
+# A quote, and its translation, belong to the citation that gives them.
+QUOTE_FIELDS = ("quoted_evidence_short", "quoted_evidence_english")
 REQUIRED_VALUE_FIELDS = ["attribute_name", "value", "value_basis", "confidence_score"]
 # An attribute-first response's required fields, as validation reported them.
 REQUIRED_ATTRIBUTE_FIELDS = [*REQUIRED_VALUE_FIELDS, "sources"]
@@ -268,7 +272,7 @@ def _from_attributes(attributes: Any, problems: list[str]) -> list[dict[str, Any
         if not any(isinstance(citation, dict) and citation.get("url") for citation in citations):
             problems.append(f"attributes[{index}] has no clickable source URL.")
 
-        shared = {field: attribute[field] for field in VALUE_FIELDS if field in attribute and field != "quoted_evidence_short"}
+        shared = {field: attribute[field] for field in VALUE_FIELDS if field in attribute and field not in QUOTE_FIELDS}
         for citation_index, citation in enumerate(citations, start=1):
             if not isinstance(citation, dict):
                 continue
@@ -293,8 +297,9 @@ def _from_attributes(attributes: Any, problems: list[str]) -> list[dict[str, Any
                 continue
             value = dict(shared)
             value[_CITED_AS] = cited_as
-            if "quoted_evidence_short" in citation:
-                value["quoted_evidence_short"] = citation["quoted_evidence_short"]
+            for field in QUOTE_FIELDS:
+                if field in citation:
+                    value[field] = citation[field]
             # Where the citation sat, so arbitration still reads them in the order the agent gave
             # them - the last tie-break between equal sources - and keeps their evidence ids.
             order += 1

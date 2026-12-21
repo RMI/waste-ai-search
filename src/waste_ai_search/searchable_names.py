@@ -91,7 +91,10 @@ NUMBER = re.compile(r"^[\d\s.,;:/#№-]+$")
 # named after them. So is "tailings" alone: Brazil's rejeitos, the household waste left after
 # sorting, is translated "tailings", and "Tailings Landfill" there is a municipal landfill.
 MINING_WORDS = re.compile(
-    r"\b(blades?|terrikons?|overburden|spoil|slag|gangue|waste rock|tailings (?:ponds?|dams?|storage))\b",
+    r"\b(blades?|terrikons?|overburden|spoil|slag|gangue|waste rock|tailings (?:ponds?|dams?|storage)"
+    # Batches 2 and 6: South Africa's coal "Discard Dump" at "Durban Navigation Collieries", and
+    # Uzbekistan's "Кучное выщелачивание", heap leaching, translated.
+    r"|discard dumps?|collier(?:y|ies)|heap leach\w*)\b",
     re.IGNORECASE,
 )
 # German Halde (a mining heap: "Halde 311", "Eduardschachthalde", but not a Müllhalde, a rubbish
@@ -102,9 +105,18 @@ MINING_WORDS = re.compile(
 # węgla", a coal heap). Polish składowisko and wysypisko, a landfill and a dump, stay waste sites.
 MINING_ORIGINAL_WORDS = re.compile(
     r"(отвал|террикон|терикон|відвал|хвостохранилищ|хвостосховищ|(?<!müll)halde\b|^kaliberg$|^kalima[n]?d?scharo$|^pasa$|erzhalde"
-    r"|\bterrils?\b|\bhałd\w*|\bzwa[łl]owisk\w*)",
+    r"|\bterrils?\b|\bhałd\w*|\bzwa[łl]owisk\w*"
+    # Batch 6: Romanian haldă de steril (a mine's waste heap) and zgură (slag), Czech and Slovak
+    # halda and odval, Hungarian meddőhányó, Slovenian and Croatian jalovišče/jalovište (tailings),
+    # Bulgarian насипище, Swedish gråberg (waste rock), Portuguese escombreira, and the relave
+    # (tailings) of Chile, Peru and Bolivia; Russian выщелачивание (heap leaching).
+    r"|\bhald[aăy]\b|\bsteril\b|\bzgur[aă]\b|\bodval\w*|meddőhány|meddohany|jalovi[šs]|насипищ"
+    r"|gråberg|graberg|gruvavfall|escombreira|\brelaves?\b|выщелачивани)",
     re.IGNORECASE,
 )
+# An OSM owner tag where the name should be: "Owned by Kaolin AD", "Owned by "Asarel Medet"", which
+# are a Bulgarian kaolin miner's and copper miner's waste heaps (batch 6). It says who, not which site.
+OWNER_NOTE = re.compile(r"^owned by\b", re.IGNORECASE)
 
 
 def name_reason(name: Any, original_name: Any = "") -> tuple[str, str]:
@@ -116,8 +128,10 @@ def name_reason(name: Any, original_name: Any = "") -> tuple[str, str]:
     recorded, and the agent searches that spelling first. The generic check reads only the English
     name. It knows English and Spanish words, and the German, Russian, French, Italian, Catalan,
     Polish and Indonesian ones a name that reached us untranslated uses ("ehem. Deponie", "Бывшая
-    свалка", "Décharge", "Nieczynne wysypisko", "TPA"); an original's own words, such as Turkish
-    or Chinese ones, are left to its translation.
+    свалка", "Décharge", "Nieczynne wysypisko", "TPA"), and, for batch 6, the Romanian, Bulgarian,
+    South Slavic, Ukrainian, Czech, Slovak, Hungarian, Nordic, Dutch, Portuguese, Baltic, Greek
+    and Albanian ones ("Groapă de gunoi", "Depo za neopasni otpadatsi", "Lixeira"); an original's
+    own words, such as Turkish or Chinese ones, are left to its translation.
     """
     text = normalize_scalar(name)
     lowered = text.casefold()
@@ -146,10 +160,14 @@ def name_reason(name: Any, original_name: Any = "") -> tuple[str, str]:
         return NOT_A_NAME, "a street"
     if is_state_note(text):
         return NOT_A_NAME, "a note on the site's state, such as Closed in 1992"
-    if MINING_WORDS.search(text):
-        return MINING, "a mining word (blade, terrikon, overburden, spoil, slag, tailings pond)"
-    if MINING_ORIGINAL_WORDS.search(normalize_scalar(original_name)) or MINING_ORIGINAL_WORDS.search(text):
-        return MINING, "a mining word in the original name (отвал, террикон, відвал, Halde, pasa, terril, hałda, zwałowisko)"
+    if OWNER_NOTE.search(text):
+        return NOT_A_NAME, "who owns it, such as Owned by Kaolin AD"
+    original = normalize_scalar(original_name)
+    # The original too: South Africa's "Slag Dump" was translated "Battle Dump" (batch 2).
+    if MINING_WORDS.search(text) or MINING_WORDS.search(original):
+        return MINING, "a mining word (blade, terrikon, overburden, spoil, slag, tailings pond, discard dump)"
+    if MINING_ORIGINAL_WORDS.search(original) or MINING_ORIGINAL_WORDS.search(text):
+        return MINING, "a mining word in the original name (отвал, террикон, відвал, Halde, pasa, terril, hałda, haldă, zgură, relave)"
     if is_generic_site_name(text):
         if text.lower().strip() in GENERIC_EXACT_NAMES:
             return GENERIC, "a listed generic phrase"

@@ -34,7 +34,26 @@ GENERIC_EXACT_NAMES = {
     "reclamation lands",
     # Batch 5: a description in place of a name (Indonesia's "Ladang Penduduk", residents' fields).
     "resident farms",
+    # Batches 2 and 6: one word for a dump, untranslated (Bulgaria's "Depo").
+    "depo",
 }
+
+# Batches 2 and 6: machine translations that turn a word for a dump into an everyday thing, so the
+# words below can't read them: Spanish "Basurero" (a dump) became "Trash can" at 3 sites and
+# Ukrainian "Нелегальний смітник" "Illegal trash can"; Algeria's Arabic "مفرغة عمومية" (a public
+# dump) became "General dispenser". Each is read as the kind of site it means.
+MISTRANSLATED_PHRASES = {
+    "trash can": "dump",
+    "trash cans": "dump",
+    "garbage can": "dump",
+    "dispenser": "dump",
+}
+# Batch 6: words that end in a word for a landfill and are a landfill too, as German, Scandinavian,
+# Finnish, Hungarian and Dutch join words ("Reststoffdeponie", "Maankaatopaikka", "Hulladéklerakó").
+GENERIC_SUFFIXES = (
+    "deponie", "deponi", "deponija", "kaatopaikka", "lerakó", "lerako", "stortplaats", "losseplads",
+    "fyllplass",
+)
 
 GENERIC_TOKENS = {
     "landfill",
@@ -81,6 +100,43 @@ GENERIC_TOKENS = {
     "odpadów", "odpadow", "odpady", "śmieci", "smieci", "pszok",
     "tpa", "tps", "tpst", "sampah", "pembuangan", "pemrosesan",
     "deposit", "plots",
+    # Batches 2 and 6 (every country not in another batch; about 30 languages). Most names reach us
+    # translated, but Waste Atlas and E-PRTR ones often don't ("Groapă de gunoi", "Depozit de
+    # deșeuri", "Depo za neopasni otpadatsi", "Décharge publique"), and translations bring their own
+    # words: Romanian rampă (a landfill) becomes "ramp", and a plural "landfills". Each language's
+    # words for a landfill, a dump and waste, with and without accents.
+    "landfills", "dumps", "ramp", "ramps", "depo",
+    # Romanian and Moldovan.
+    "depozit", "depozitul", "deșeuri", "deseuri", "deşeuri", "gunoi", "groapa", "groapă", "rampa",
+    "rampă", "gunoiște", "gunoiste", "gunoişte", "deponeu",
+    # Bulgarian (written in Latin letters too), Serbian, Croatian, Bosnian, Montenegrin, Macedonian,
+    # Slovenian.
+    "otpadatsi", "otpadaci", "otpad", "otpada", "otpadom", "deponija", "deponije", "odlagalište",
+    "odlagaliste", "odlagališče", "odlagalisce", "smetlište", "smetliste", "odpadkov", "odpadki",
+    "сметище", "сметища", "отпадъци", "депо", "депонија", "депонии", "сметлиште", "отпад",
+    # Ukrainian and Belarusian.
+    "сміттєзвалище", "сміттєзвалища", "звалище", "смітник", "відходів", "тпв", "звалка",
+    # Czech and Slovak.
+    "skládka", "skladka", "skládky", "skladky", "odpadů", "odpadu", "odpadov", "tko",
+    # Hungarian.
+    "hulladéklerakó", "hulladeklerako", "lerakó", "lerako", "hulladék", "hulladek", "szeméttelep",
+    "szemettelep",
+    # Finnish, Swedish, Danish, Norwegian, Dutch.
+    "kaatopaikka", "maankaatopaikka", "jäte", "jate", "jätteen", "jätehuolto", "jäteasema",
+    "jätekeskus", "läjitys", "lajitys", "läjitysalue",
+    "deponi", "soptipp", "tipp", "avfall", "avfallsanläggning", "avfallsanlaggning", "losseplads",
+    "affald", "fyllplass", "avfallsplass", "stortplaats", "vuilstort", "stort", "afval",
+    # Portuguese and Latin American Spanish: aterro and lixeira, lixão (a dump), and the Andean
+    # botadero; desechos are waste.
+    "aterro", "aterros", "lixeira", "lixão", "lixao", "botadero", "botaderos", "desechos",
+    # Baltic: Lithuanian sąvartynas, Latvian izgāztuve, Estonian prügila.
+    "sąvartynas", "savartynas", "sąvartyno", "atliekų", "atlieku", "izgāztuve", "izgaztuve",
+    "atkritumu", "prügila", "prugila", "jäätmejaam", "jaatmejaam",
+    # Greek: a dump, and the acronyms for a sanitary landfill (ΧΥΤΑ, ΧΥΤΥ) and an uncontrolled dump
+    # (ΧΑΔΑ), lower-cased.
+    "χωματερή", "χωματερη", "χυτα", "χυτυ", "χαδα", "απορριμμάτων",
+    # Albanian (Kosovo): deponia, mbeturina. Malay: tapak pelupusan, a disposal site.
+    "deponia", "mbeturina", "mbeturinave", "pelupusan",
 }
 
 # Words that, beside a generic word, only say what kind of site it is ("Municipal Landfill",
@@ -145,6 +201,36 @@ GENERIC_QUALIFIERS = {
     "zaklad", "przedsiębiorstwo", "przedsiebiorstwo", "gospodarki", "usług", "uslug", "popiołów",
     "popiolow", "paleniskowych",
     "tempat", "akhir", "terpadu", "sementara", "liar",
+    # Batches 2 and 6. In English translations: a site's state ("Disused landfill"), what it is or
+    # does ("Technical Landfill of Waste", from Algeria's Arabic; "MSW sorting station", "Solid
+    # Waste Transfer Yard", "Solid Waste Environmental Park", "Materials Recovery Facility", "Final
+    # disposal site for general waste"), and "rural" ("Rural landfill", Ukraine's Сільське
+    # сміттєзвалище). French "publique" (Algeria's "Décharge publique") and Tunisia's "margine", the
+    # olive mills' waste. Directions still say which site.
+    "disused", "technical", "rural", "station", "transfer", "park", "parque", "general", "unit",
+    "location", "service", "utility", "materials", "mrf", "publique", "margine", "margines",
+    # Company forms ("Deponija d.o.o."), each a word that can't be initials. "Ltd", "SA", "AD" and
+    # "AS" stay names, as batch 5 left them.
+    "d.o.o", "doo", "s.r.o", "sro", "gmbh", "m.b.h", "mbh", "a.s", "kft", "zrt", "nonprofit", "oy",
+    "uab", "sia", "lda", "b.v", "n.v", "ood", "eood",
+    # Untranslated words for what a site takes, its state, and who runs it: Romanian (ecologică,
+    # menajere, nepericuloase, neconform, orășenească, fostă), Bulgarian in Latin letters
+    # (regionalno, neopasni, za, obshtinite), South Slavic and Slovenian (komunalno, nenevarnih,
+    # neopasnog, podjetje), Czech and Slovak, Hungarian, Nordic, Dutch and Portuguese.
+    "ecologică", "ecologica", "ecologic", "menajere", "nepericuloase", "neconform", "neconforma",
+    "neconformă", "conform", "orășenească", "oraseneasca", "orăşenească", "fostă", "fosta",
+    "veche", "zonal", "zonala", "zonală", "judetean", "județean", "comunal", "comunala",
+    "regionalno", "regionalna", "regionalni", "neopasni", "obshtinite", "obshtina", "za", "na",
+    "комунално", "регионално", "регионална", "неопасни", "общините", "община",
+    "komunalno", "komunala", "komunalni", "komunalnih", "komunalnog", "komunalnega", "nenevarnih",
+    "neopasnog", "neopasni", "podjetje", "javno", "nekdanje",
+    "komunálního", "komunalniho", "komunálny", "komunalny", "bývalá", "byvala", "stará", "stara",
+    "technické", "technicke", "služby", "sluzby",
+    "települési", "telepulesi", "regionális", "regionalis", "régi", "regi",
+    "entinen", "vanha", "gamla", "nedlagd", "gamle", "voormalige", "oude", "affaldsbehandling",
+    "sanitário", "sanitario", "resíduos", "não", "nao", "perigosos", "urbano", "gestão", "gestao",
+    "ambiental", "tmb",
+    "buvęs", "buves", "regioninis", "regioninio",
 }
 
 # Two-letter words that say nothing about which site it is: articles and prepositions (English,
@@ -181,7 +267,7 @@ def informative_tokens(text: str) -> list[str]:
     words = _name_words(text)
     informative = []
     for index, word in enumerate(words):
-        if not word or word in GENERIC_TOKENS or word in GENERIC_QUALIFIERS:
+        if not word or _is_generic_word(word) or word in GENERIC_QUALIFIERS:
             continue
         if len(word) > 2:
             informative.append(word)
@@ -200,7 +286,14 @@ def is_generic_site_name(name: Any) -> bool:
         return True
     if text in GENERIC_EXACT_NAMES:
         return True
-    return bool(set(_name_words(text)) & GENERIC_TOKENS) and not informative_tokens(text)
+    for phrase, meaning in MISTRANSLATED_PHRASES.items():
+        text = re.sub(rf"\b{phrase}\b", meaning, text)
+    return any(_is_generic_word(word) for word in _name_words(text)) and not informative_tokens(text)
+
+
+def _is_generic_word(word: str) -> bool:
+    # Not across a hyphen: "PWA-Betriebsdeponie" names its firm.
+    return word in GENERIC_TOKENS or (len(word) > 8 and "-" not in word and word.endswith(GENERIC_SUFFIXES))
 
 
 def _name_words(text: str) -> list[str]:

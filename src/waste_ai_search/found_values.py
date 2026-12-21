@@ -431,6 +431,7 @@ def found_row(
         "value_date": normalize_scalar(row.get("value_date")),
         "our_value": ours,
         "quote": normalize_scalar(row.get("quoted_evidence_short")),
+        "quote_english": normalize_scalar(row.get("quoted_evidence_english")),
         "quote_on_page": row.get("quote_on_page", ""),
         "location_on_page": row.get("location_on_page", ""),
         "agent_note": normalize_scalar(row.get("evidence_summary")),

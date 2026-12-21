@@ -737,7 +737,8 @@ and the values it gives (build step 4 of
       "values": [
         {"attribute_name": "operator", "value": "...", "unit": "", "value_basis": "Direct",
          "confidence_score": "High", "value_date": "2024", "evidence_summary": "...",
-         "search_terms_used": "...", "quoted_evidence_short": "..."}
+         "search_terms_used": "...", "quoted_evidence_short": "...",
+         "quoted_evidence_english": "..."}
       ]
     }
   ],
@@ -752,6 +753,10 @@ and the values it gives (build step 4 of
 
 - `facility_name_in_source` is the name as the source writes it; `facility_name_english` is the
   agent's English rendering, since our names are in English. Either may be blank.
+- `quoted_evidence_short` is copied word for word, in the source's language, and checked against
+  the page; `quoted_evidence_english` is its English translation, blank where the quote is English
+  (from batches 2 and 6, for SMEs who don't read the source's language). found_values.csv keeps it
+  as `quote_english`, and Site_Review's evidence shows it under the quote: `In English: “...”`.
 - `stated_address` is the site's own address, never the operator's office, and
   `stated_coordinates` its coordinates or grid reference. Both are copied as written and never
   worked out, and blank if the source gives none. The prompt adds that a page often gives the
@@ -986,6 +991,41 @@ AZURE_AI_AGENT_NAME=waste-ai-search-gpt-5-6-terra uv run waste-ai-search run \
   by looking up the addresses its pages give, also on Nominatim. On 7 December the practice search
   did, and OpenStreetMap refused both with its 629 page.
 
+**Batches 2 and 6, the last two.** On the 23 October seed (consolidation run 025a0ef3, in
+`outputs/runs/batch5/seed.csv`), batch 2 searches 127 sites in 23 countries (Philippines 30, India
+26, South Africa 23, Nigeria 9, Ghana 8): 662 of its 856 are address only. Batch 6 searches 1,317 in
+101 countries (Finland 81, Romania 81, Austria 68, Portugal 63, Ukraine 54, Czechia 53, Bulgaria 52,
+Sweden 52 and 93 more); the name rule skips 1,255 (address only 468, no name 384, generic label 315,
+mining feature 62, not a name 26) and 7 are not municipal, and Brazil and the US stay out. Their
+names, units and magnitudes come in some thirty languages, so the rule and the unit reader learned
+them first (F49), and each quote now comes with its English translation for SMEs. 41 of batch 2's
+sites and 316 of batch 6's are 20 ha or more, for a Sol pass. At batch 5's prices ($0.225 a site
+with Terra, $0.44 with Sol, and $0.205 for each site the gas follow-up searches again, which was 47%
+of batch 5's), batch 2 is about $57 and batch 6 about $545.
+
+```bash
+uv run python scripts/fill_place_cache.py --batch 2 --input-csv outputs/runs/batch2/seed.csv
+AZURE_AI_AGENT_NAME=waste-ai-search-gpt-5-6-terra uv run waste-ai-search search \
+  --run-id batch2 --batch 2 --workers 3
+AZURE_AI_AGENT_NAME=waste-ai-search-gpt-5-6-sol uv run waste-ai-search search \
+  --run-id batch2 --batch 2 --min-area-ha 20 --pass-label sol --workers 3
+uv run waste-ai-search check-links --run-id batch2 --retry-unverified
+AZURE_AI_AGENT_NAME=waste-ai-search-gpt-5-6-terra uv run waste-ai-search run \
+  --run-id batch2 --batch 2 --workers 3
+```
+
+and the same for batch 6 with `--batch 6` and `--run-id batch6`.
+
+- Batch 2 first: it is small and mostly English, so it can run while batch 6 is prepared.
+- Latin America's Spanish-language sites (Argentina 40, Chile, Peru, Colombia, Bolivia and the
+  rest) keep Mexico's Spanish-only search; every other language searches in English too.
+- Fill the town cache the day before, and search nothing while it runs. Batch 6 has about 1,300
+  sites and their neighbours to look up.
+- Practise batch 6 on about 50 sites first, drawn by country and area, and read the quotes'
+  translations on the practice workbook.
+- `run` publishes only where `.env` sets `WASTE_AI_SEARCH_REVIEW_DIR`; this Mac's doesn't, so batches
+  4 and 5 were copied to SharePoint with `publish_review(run_dir, run_id, <folder>)`.
+
 ### What is actually searched — read this before a full run
 
 Four rules narrow the search. The first three mean a full run queries **12,392 of 15,537
@@ -1069,9 +1109,9 @@ facility nearby. Five classes of name are skipped
 | Class | What it is | Examples |
 |---|---|---|
 | No name | An empty name, the filler ingestion gives an OSM polygon with no name, or a name saying there is none or that the source withheld it, unless the source's own spelling is a name | `OpenStreetMap Landfill`, `NO NAME`, `Confidential` |
-| Not a name | A URL, a bare number, a survey or mapper's note, a single letter, a numbered part of a site, a street, or a note on the site's state that ended up as the name | `update the tag landuse after survey`, `4000`, `clarify what exactly it is`, `Map 4`, `проспект Тракторостроителей`, `Closed in 1992` |
-| Generic label | Only says what kind of site it is (`is_generic_site_name`), in English or Spanish, or in German, Russian, French, Italian, Catalan, Polish or Indonesian where a name reached us untranslated. Words for a site's state, what it held, who runs it (a company form, a French joint authority) and joining words count as kind, not name; directions and places don't. Initials and route codes count as a name: `K & W Landfill` and `SR 85 Landfill` are searched | `domestic landfill`, `Municipal Landfill`, `Landfill II`, `Basurero Municipal`, `Relleno Sanitario Tipo C`, `MSW landfill`, `Former landfill`, `Woodworking waste`, `ehem. Deponie`, `Solid Waste Facility`, `Installation de stockage de déchets non dangereux`, `Landfill for non-hazardous waste`, `Nieczynne wysypisko`, `TPA` |
-| Mining feature | A spoil heap or similar, matched in the English name or the original (отвал, террикон, відвал, German Halde but not Müllhalde, potash tips, Turkish pasa, French terril, Polish hałda and zwałowisko) | `Overburden Blade`, `Terrikon`, `Halde 311`, `Kaliberg`, `Terril 94`, `Hałda Szarlota` |
+| Not a name | A URL, a bare number, a survey or mapper's note, a single letter, a numbered part of a site, a street, a note on the site's state, or an owner tag (`Owned by ...`, Bulgaria's mine heaps) that ended up as the name | `update the tag landuse after survey`, `4000`, `clarify what exactly it is`, `Map 4`, `проспект Тракторостроителей`, `Closed in 1992` |
+| Generic label | Only says what kind of site it is (`is_generic_site_name`), in English or Spanish, or in German, Russian, French, Italian, Catalan, Polish or Indonesian where a name reached us untranslated, and for batch 6 Romanian, Bulgarian, South Slavic, Ukrainian, Czech, Slovak, Hungarian, Nordic, Dutch, Portuguese, Baltic, Greek and Albanian. A word ending in one for a landfill is one (`Reststoffdeponie`), and three machine translations are read as what they mean (`Trash can` and `General dispenser` for a dump). Words for a site's state, what it held, who runs it (a company form, a French joint authority) and joining words count as kind, not name; directions and places don't. Initials and route codes count as a name: `K & W Landfill` and `SR 85 Landfill` are searched | `domestic landfill`, `Municipal Landfill`, `Landfill II`, `Basurero Municipal`, `Relleno Sanitario Tipo C`, `MSW landfill`, `Former landfill`, `Woodworking waste`, `ehem. Deponie`, `Solid Waste Facility`, `Installation de stockage de déchets non dangereux`, `Landfill for non-hazardous waste`, `Nieczynne wysypisko`, `TPA`, `Groapă de gunoi`, `Depo za neopasni otpadatsi`, `Décharge publique`, `HOUSEHOLD WASTE RAMP`, `Trash can` |
+| Mining feature | A spoil heap or similar, matched in the English name or the original (отвал, террикон, відвал, German Halde but not Müllhalde, potash tips, Turkish pasa, French terril, Polish hałda and zwałowisko; for batches 2 and 6 a colliery's discard dump, heap leaching, Romanian haldă and zgură (slag), Czech and Slovak odval, and the relave of Chile, Peru and Bolivia) | `Overburden Blade`, `Terrikon`, `Halde 311`, `Kaliberg`, `Terril 94`, `Hałda Szarlota`, `Burnside Collieries Discard Dump`, `Haldă Steril`, `Relave Talabre` |
 | Address only | A site only Global Plastic Watch records (`contributing_data_sources` is `gpw_2021`). It maps sites from satellite images and names none; the name is an address worked out from the point. Skipped from 4 November 2026: 662 sites in batch 2, 70 in batch 4, 420 in batch 5, 468 in the last batch, none in batch 3 | `Nông Cống District, Thanh Hoa province, Vietnam` |
 
 Nothing in the database changes: a skipped site stays in WasteMAP and Climate TRACE. It just isn't
@@ -1083,6 +1123,10 @@ of its 2,220 sites. For batch 4 (16 November 2026), the words OSM's Russian, Ger
 names translate to, and German and Russian ones left untranslated: on the 16 November seed that
 skips 187 more of batch 4's sites (151 generic, 23 mining heaps, 13 not names) and 133 in batches
 1, 2, 3, 5 and 6. A name in Cyrillic that is a place, such as `Михайловка`, is still searched.
+For batches 2 and 6 (21 December 2026; F49), the words of about fifteen more languages, on the
+23 October seed: 17 more of batch 2's sites are skipped (all South African coal mines' dumps) and 63
+of batch 6's (40 generic, 14 mining, 9 owner tags), and 12 in batches 1, 3, 4 and 5, already
+searched, among them 6 Mexican "Trash can"s.
 
 **5. Sites known not to be municipal waste sites are skipped too,** whatever their name: those our
 seed types `Non-Municipal Waste Landfill` or `Not a Waste Facility`, and the 51 that the reviewers
@@ -1326,6 +1370,18 @@ read as several numbers, in any language: "120 000 tonnes" became "120 to 0". A 
 a decimal, so the prompt asks for plain digits, with a point for decimals and no separators. The
 prompt also says a "ton" in a source not in English is the metric tonne: in the batch 4 practice
 run, Sol marked a Turkish page's 700 t a day "ambiguous tons", and it was dropped.
+
+For batches 2 and 6 (21 December 2026; F49): India's lakh (100,000) and crore (10 million), and its
+TPD, TPA, MT (a metric tonne there) and MTPA, and kt; and the tonnes, hectares, square and cubic
+metres, time words and thousands and millions of Romanian, Bulgarian, Ukrainian, Czech, Slovak,
+Hungarian, Finnish, the Nordic languages, Dutch, Greek, South Slavic, Baltic, Arabic, Persian,
+Malay, Japanese, Korean and Taiwan's Chinese, with Bulgaria's декар and Greece's στρέμμα (decares).
+A magnitude word that wasn't known was dropped without a warning: "1.5 lakh tonnes" loaded as 1.5 t,
+"60 тис. т" as 60 and "1,2 milioane tone" as 1.2. Czech and Slovak write a million "mil." with its
+dot, which is read so; Spanish "mil", a thousand, has none. A bare Swedish or Dutch "ton" stays
+ambiguous, like an English one, unless a word of that language sits beside it ("ton/år"). Not
+handled: Ukrainian "год" is an hour, but Russian, Belarusian and Bulgarian sources mean a year by it,
+and it is read as a year.
 
 Allowed categorical values come from the **live Postgres enums** — regenerate with
 `scripts/generate_enums.py`. Anything outside them maps to NULL with a parse warning rather than

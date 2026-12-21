@@ -584,9 +584,10 @@ FOUND_VALUES_HEADERS = [
     "source_coordinates", "coordinates_from", "distance_km", "location_note",
     # The value, converted and mapped, and as the agent wrote it; our_value is ours for that year.
     "attribute_name", "value", "unit", "value_as_written", "value_date", "our_value",
-    # The agent's quote, and whether it, and the location the source states, are on the source's page
-    # as the link check kept its text (on_page.py).
-    "quote", "quote_on_page", "location_on_page", "agent_note", "value_basis", "agent_confidence",
+    # The agent's quote, its English translation where the quote isn't English (blank in runs before
+    # batches 2 and 6), and whether the quote, and the location the source states, are on the
+    # source's page as the link check kept its text (on_page.py).
+    "quote", "quote_english", "quote_on_page", "location_on_page", "agent_note", "value_basis", "agent_confidence",
     # planned is TRUE for a closing_year the source gives as planned or expected; not_municipal is
     # TRUE for an incoming waste amount the source says is mainly other waste, which isn't used.
     "planned", "not_municipal",

@@ -55,7 +55,8 @@ def test_the_contract_is_sources_first():
     ]
     assert list(source["values"][0]) == [
         "attribute_name", "value", "unit", "value_basis", "confidence_score", "value_date",
-        "evidence_summary", "search_terms_used", "quoted_evidence_short", "planned", "not_municipal",
+        "evidence_summary", "search_terms_used", "quoted_evidence_short", "quoted_evidence_english",
+        "planned", "not_municipal",
     ]
     assert "stated_location" not in prompt_for(THUNDER_BAY)
 
@@ -341,10 +342,11 @@ def test_the_prompt_stays_compact():
     Raised from 18,500 to 19,000 on 30 October 2026 for the rule on a town's other sites, and from
     19,000 to 20,600 on 1 November 2026 for the rules added before batch 3, and from 20,600 to
     21,700 on 13 November 2026 for has_open_burning and owner (21,692 now, with the 16 November rules
-    on writing numbers and on a ton in another language). Thunder Bay has none of
+    on writing numbers and on a ton in another language), and to 22,000 on 21 December 2026 for the
+    quote's English translation (21,968). Thunder Bay has none of
     our sites near it: where a site has, the first named adds about 210 characters and each further
     one about 65, so ten add about 900."""
-    assert len(prompt_for(THUNDER_BAY)) < 21_700
+    assert len(prompt_for(THUNDER_BAY)) < 22_000
     assert not re.search(r"\n{4,}", prompt_for(THUNDER_BAY))
 
 

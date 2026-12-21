@@ -250,3 +250,86 @@ def test_a_lone_dot_group_stays_a_decimal():
 def test_german_tonnes_written_mg_or_to_are_read(value, unit, expected):
     result = convert_attribute_value("annual_incoming_waste_metric_tonnes", value, unit)
     assert (result.value, result.warning) == (expected, "")
+
+
+INTAKE = "annual_incoming_waste_metric_tonnes"
+IN_PLACE = "waste_in_place_metric_tonnes"
+AREA = "area_square_meters"
+
+
+@pytest.mark.parametrize(
+    ("attribute", "value", "unit", "expected"),
+    [
+        # Batch 2, India: lakh and crore were dropped silently ("1.5 lakh tonnes" loaded as 1.5 t),
+        # and TPD, MT, MTPA and kt were refused.
+        (IN_PLACE, "1.5 lakh", "tonnes", "150000"),
+        (IN_PLACE, "2", "lakh tonnes", "200000"),
+        (IN_PLACE, "2 crore", "tonnes", "20000000"),
+        (INTAKE, "500", "TPD", "182500"),
+        (INTAKE, "500", "MT/day", "182500"),
+        (IN_PLACE, "500", "MT", "500"),
+        (INTAKE, "3", "MTPA", "3000000"),
+        (INTAKE, "12", "kT/year", "12000"),
+        # Batch 6: magnitudes, which were also dropped silently.
+        (IN_PLACE, "1,2", "milioane tone", "1200000"),  # Romanian
+        (INTAKE, "60", "тис. т/рік", "60000"),  # Ukrainian
+        (IN_PLACE, "3", "mil. tun", "3000000"),  # Czech: a million, with its dot
+        (IN_PLACE, "5", "mil toneladas", "5000"),  # Spanish: a thousand, without
+        (INTAKE, "5", "tisoč ton letno", "5000"),  # Slovenian
+        (INTAKE, "2", "miljoner ton/år", "2000000"),  # Swedish
+        (IN_PLACE, "5", "χιλ. τόνοι", "5000"),  # Greek
+        (IN_PLACE, "5", "εκατ. τόνοι", "5000000"),
+        (INTAKE, "12", "tūkst. t per metus", "12000"),  # Lithuanian
+        (IN_PLACE, "5", "萬噸", "50000"),  # Taiwan
+        (IN_PLACE, "5", "만 톤", "50000"),  # Korean
+        (IN_PLACE, "3千", "トン", "3000"),  # Japanese
+        # Batch 6: units and time words.
+        (INTAKE, "30000", "ton/år", "30000"),  # Swedish "ton" beside a Swedish word is a tonne
+        (INTAKE, "15000", "ton/jaar", "15000"),
+        (INTAKE, "40000", "tonnia vuodessa", "40000"),
+        (INTAKE, "40000", "t/v", "40000"),
+        (INTAKE, "100000", "тона годишно", "100000"),
+        (INTAKE, "10000", "tonna/év", "10000"),
+        (INTAKE, "8000", "τόνοι/έτος", "8000"),
+        (INTAKE, "200", "トン/日", "73000"),
+        (INTAKE, "300", "톤/일", "109500"),
+        (INTAKE, "450", "طن يوميا", "164250"),
+        (INTAKE, "100", "tan sehari", "36500"),
+        # Copilot on #47: "a day" and "an hour" with a case ending and no preposition, and Persian.
+        (INTAKE, "100", "tonnia päivässä", "36500"),
+        (INTAKE, "100", "tonni päevas", "36500"),
+        (INTAKE, "100", "tonnas dienā", "36500"),
+        (INTAKE, "100", "tonnia tunnissa", "876000"),
+        (INTAKE, "100", "تن در ساعت", "876000"),
+        (INTAKE, "100", "تن در روز", "36500"),
+        (AREA, "15", "hehtaaria", "150000"),
+        (AREA, "5", "hektara", "50000"),
+        (AREA, "7", "хектара", "70000"),
+        (AREA, "45", "ヘクタール", "450000"),
+        (AREA, "10", "公頃", "100000"),
+        (AREA, "12", "декара", "12000"),  # Bulgarian decares
+        (AREA, "30", "στρέμματα", "30000"),  # Greek stremmata, decares too
+        (AREA, "4000", "metri pătrați", "4000"),
+        (AREA, "4000", "mp", "4000"),
+        (AREA, "4000", "metrů čtverečních", "4000"),
+        (AREA, "4000", "τ.μ.", "4000"),
+        (AREA, "4000", "متر مربع", "4000"),
+        (AREA, "4000", "平方公尺", "4000"),
+    ],
+)
+def test_batch_2_and_6_units_and_magnitudes_are_read(attribute, value, unit, expected):
+    result = convert_attribute_value(attribute, value, unit)
+    assert (result.value, result.warning) == (expected, "")
+
+
+def test_a_finnish_daily_rate_is_no_stock():
+    assert convert_attribute_value(IN_PLACE, "100", "tonnia päivässä").warning.startswith("Rate unit supplied")
+
+
+def test_greek_kilometres_are_not_read_as_thousands():
+    assert convert_attribute_value(AREA, "5", "χιλιόμετρα").warning.startswith("Unsupported area unit")
+
+
+def test_a_bare_nordic_ton_stays_ambiguous():
+    """Swedish and Dutch "ton" is a tonne, but alone it can't be told from an English one."""
+    assert "Ambiguous unit" in convert_attribute_value(INTAKE, "30000", "ton").warning
