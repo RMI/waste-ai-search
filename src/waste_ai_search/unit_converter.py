@@ -649,12 +649,12 @@ _FOREIGN_UNITS = [
     (r"\b(?:metros?|metri|metre)\b", "meters"),
     # German "t/a" is tonnes a year.
     (r"\bt\s*/\s*a\b", "t/year"),
-    # Batch 6. Tonnes: Finnish tonni(a), Bulgarian, Ukrainian, Belarusian, Serbian and Macedonian
+    # Batch 6. Tonnes: Finnish and Estonian tonni(a), Latvian tonnas, Bulgarian, Ukrainian, Belarusian, Serbian and Macedonian
     # тон/тона/тони (Russian тонн above), Czech and Slovak tuna/tun/tuny, Hungarian tonna,
     # Lithuanian tonos/tonų, Greek τόνοι/τόνων, Malay tan, Arabic طن and أطنان, Persian تن,
     # Japanese トン, Korean 톤. A bare "ton" is left to the foreign-word check below, as Swedish,
     # Danish, Dutch and Slovenian "ton" are tonnes only beside one of their words.
-    (r"\btonni\w*|\bтон\w*|\btun(?:a|y|u|ou|ach|ami)?\b|\btonna\b|\bton(?:os|u)\b|\bτον(?:οι|ων|ους|ο)\b"
+    (r"\btonni\w*|\btonnas\b|\bтон\w*|\btun(?:a|y|u|ou|ach|ami)?\b|\btonna\b|\bton(?:os|u)\b|\bτον(?:οι|ων|ους|ο)\b"
      r"|\btan\b|\bطن\b|\bاطنان\b|\bتن\b", "tonnes"),
     (r"トン|톤", " tonnes "),
     # Square and cubic metres, and square kilometres: Romanian metri pătrați and mp, Finnish
@@ -696,8 +696,8 @@ _FOREIGN_MARKERS = (
 # "por día", "par jour", "al giorno", "pro Tag", "/día", "diarias": a time denominator. Batch 5:
 # Polish "na rok", "na dobę"; Indonesian and Catalan "per hari", "per any". Batch 6: Romanian "pe
 # an", Czech "za rok", Swedish "om året", Ukrainian and Bulgarian "на рік", Greek "ανά έτος",
-# Arabic "في السنة".
-_PER = r"\s*(?:\b(?:por|par|pro|al|all'|в|na|per|setiap|pe|za|om|на|ανα|في)\s*|/\s*)"
+# Arabic "في السنة", Persian "در سال".
+_PER = r"\s*(?:\b(?:por|par|pro|al|all'|в|na|per|setiap|pe|za|om|на|ανα|في|در)\s*|/\s*)"
 _FOREIGN_PERIODS = [
     (_PER + r"(?:dia|jour|giorno|tag|сут\w*|день|gun|dobe|doba|dzien|hari"
      # Batch 6: Romanian zi, Finnish päivä and vrk (vuorokausi), Dutch and Nordic dag, dygn and døgn,
@@ -706,7 +706,10 @@ _FOREIGN_PERIODS = [
      r"|zi|paiva\w*|vrk|vuorokau\w*|dag|dygn|døgn|den|добу|ден|дан|nap|ημερα|dan|para|diena|paev\w*"
      r"|يوم|اليوم|روز)\b|\s*\b(?:diari[ao]s?|quotidien(?:ne)?s?"
      r"|giornalier[ei]|taglich|ежедневно|в\s+сутки|gunluk|gunde|dziennie|dobowo|harian"
-     r"|zilnic|dagelijks|denne|dagligen|daglig|naponta|дневно|dnevno|ημερησιως|يوميا|روزانه|sehari)\b", "/day"),
+     r"|zilnic|dagelijks|denne|dagligen|daglig|naponta|дневно|dnevno|ημερησιως|يوميا|روزانه|sehari"
+     # Finnish, Estonian and Latvian say "a day" with a case ending and no preposition: "tonnia
+     # päivässä", "tonni päevas", "tonnas dienā" (Copilot on #47).
+     r"|paivassa|vuorokaudessa|paevas|oopaevas|diena)\b", "/day"),
     (_PER + r"(?:semana|semaine|settimana|woche|неделю|hafta|tydzien|minggu|week|saptamana|viikko|tyden"
      r"|tyzden|vecka|uge|uke|het|εβδομαδα|tjedan|teden|тиждень|седмица|savaite)\b|\s*\b(?:semanal(?:es)?|hebdomadaires?"
      r"|settimanal[ei]|wochentlich|еженедельно|haftalık|tygodniowo|mingguan)\b", "/week"),
@@ -721,11 +724,13 @@ _FOREIGN_PERIODS = [
      r"|سنة|السنة|عام|العام|سال)\b|\s*\b(?:anual(?:es)?|anuals|annuel(?:le)?s?|annu[ei]"
      r"|jahrlich|ежегодно|yıllık|yılda|rocznie|tahunan|setahun"
      r"|anual|jaarlijks|arligen|arlig|rocne|щорічно|годишн\w*|evente|ετησιως|godisnje|годишње|letno"
-     r"|سنويا|سالانه)\b", "/year"),
+     r"|سنويا|سالانه|vuodessa|aastas|gada)\b", "/year"),
     (_PER + r"(?:hora|heure|ora|stunde|час|ч|saat|godz\w*|jam"
      # Batch 6: Dutch uur, Swedish timme, Danish and Norwegian time, Finnish tunti, Czech and Slovak
      # hodina, Greek ώρα, Slovenian uro, Ukrainian годину, Lithuanian valanda, Arabic ساعة.
-     r"|uur|timme|time|tunti\w*|tunnissa|hod\w*|ωρα|uro|sat|годину|valand\w*|ساعة)\b", "/hour"),
+     r"|uur|timme|time|tunti\w*|tunnissa|hod\w*|ωρα|uro|sat|годину|valand\w*|ساعة|ساعت)\b"
+     # Finnish and Estonian "in an hour", with no preposition.
+     r"|\s*\b(?:tunnissa|tunnis)\b", "/hour"),
     # Chinese: 吨/日 and 每天 a day, 万吨/年 and 每年 a year.
     (r"\s*(?:/|每)\s*(?:日|天)", "/day"),
     (r"\s*(?:/|每)\s*周", "/week"),

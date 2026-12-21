@@ -295,6 +295,13 @@ AREA = "area_square_meters"
         (INTAKE, "300", "톤/일", "109500"),
         (INTAKE, "450", "طن يوميا", "164250"),
         (INTAKE, "100", "tan sehari", "36500"),
+        # Copilot on #47: "a day" and "an hour" with a case ending and no preposition, and Persian.
+        (INTAKE, "100", "tonnia päivässä", "36500"),
+        (INTAKE, "100", "tonni päevas", "36500"),
+        (INTAKE, "100", "tonnas dienā", "36500"),
+        (INTAKE, "100", "tonnia tunnissa", "876000"),
+        (INTAKE, "100", "تن در ساعت", "876000"),
+        (INTAKE, "100", "تن در روز", "36500"),
         (AREA, "15", "hehtaaria", "150000"),
         (AREA, "5", "hektara", "50000"),
         (AREA, "7", "хектара", "70000"),
@@ -313,6 +320,10 @@ AREA = "area_square_meters"
 def test_batch_2_and_6_units_and_magnitudes_are_read(attribute, value, unit, expected):
     result = convert_attribute_value(attribute, value, unit)
     assert (result.value, result.warning) == (expected, "")
+
+
+def test_a_finnish_daily_rate_is_no_stock():
+    assert convert_attribute_value(IN_PLACE, "100", "tonnia päivässä").warning.startswith("Rate unit supplied")
 
 
 def test_greek_kilometres_are_not_read_as_thousands():
