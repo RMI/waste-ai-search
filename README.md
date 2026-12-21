@@ -96,8 +96,9 @@ it, so both read the same sites:
 
 - `CONSOLIDATION_RUN_ID` in `.env` pins one run exactly;
 - otherwise the newest run for `CONSOLIDATION_STRATEGY` and `ENTITY_LINKAGE_STRATEGY`, both
-  `legacy_replica_v1` by default. The newest run overall can be an experiment against another
-  crosswalk.
+  `precise_v1` by default, as Climate TRACE's are. Batches 1 to 5 read `legacy_replica_v1`, which
+  dev's 15 December 2026 rebuild left no run of. The newest run overall can be an experiment
+  against another crosswalk.
 
 The run prints which one it read, and `consolidation_run` in the workbook's Run_Config records it.
 A pinned id that isn't there, or no run of the strategy, stops the run rather than falling back to
@@ -991,19 +992,26 @@ AZURE_AI_AGENT_NAME=waste-ai-search-gpt-5-6-terra uv run waste-ai-search run \
   by looking up the addresses its pages give, also on Nominatim. On 7 December the practice search
   did, and OpenStreetMap refused both with its 629 page.
 
-**Batches 2 and 6, the last two.** On the 23 October seed (consolidation run 025a0ef3, in
-`outputs/runs/batch5/seed.csv`), batch 2 searches 127 sites in 23 countries (Philippines 30, India
-26, South Africa 23, Nigeria 9, Ghana 8): 662 of its 856 are address only. Batch 6 searches 1,317 in
-101 countries (Finland 81, Romania 81, Austria 68, Portugal 63, Ukraine 54, Czechia 53, Bulgaria 52,
-Sweden 52 and 93 more); the name rule skips 1,255 (address only 468, no name 384, generic label 315,
-mining feature 62, not a name 26) and 7 are not municipal, and Brazil and the US stay out. Their
-names, units and magnitudes come in some thirty languages, so the rule and the unit reader learned
-them first (F49), and each quote now comes with its English translation for SMEs. 41 of batch 2's
-sites and 316 of batch 6's are 20 ha or more, for a Sol pass. At batch 5's prices ($0.225 a site
-with Terra, $0.44 with Sol, and $0.205 for each site the gas follow-up searches again, which was 47%
-of batch 5's), batch 2 is about $57 and batch 6 about $545.
+**Batches 2 and 6, the last two.** They read dev's 15 December 2026 rebuild (precise_v1 run
+bfd7b265, the run Climate TRACE reads), not batches 4 and 5's 23 October seed: that run is gone, and
+the rebuild gave every id above 18890 to another site, so the old seed would key 11 of batch 2's
+sites and 593 of batch 6's to the wrong ones. Batch 2 searches 131 sites in 23 countries
+(Philippines 31, India 30, South Africa 22, Nigeria 9, Ghana 8): 670 of its 883 are address only.
+Batch 6 searches 1,318 in 101 countries (Finland 82, Romania 82, Austria 71, Portugal 66, Bulgaria
+61, Sweden 51, Czechia 49, Ukraine 47 and 93 more); the name rule skips 1,321 (address only 473, no
+name 400, generic label 346, mining feature 76, not a name 26) and 69 are not municipal, most of
+them typed so by IMEO's 2026 site review, and Brazil and the US stay out. Their names, units and
+magnitudes come in some thirty languages, so the rule and the unit reader learned them first (F49),
+and each quote now comes with its English translation for SMEs. A name's `source_language` is its
+country's main language, not the name's (F50): batches 1 and 2 search in English, and elsewhere the
+agent is told to follow the name and town where they are in another of the country's languages. 38
+of batch 2's sites and 301 of batch 6's are 20 ha or more, for a Sol pass. At batch 5's prices
+($0.225 a site with Terra, $0.44 with Sol, and $0.205 for each site the gas follow-up searches
+again, which was 47% of batch 5's), batch 2 is about $60 and batch 6 about $560.
 
 ```bash
+# outputs/runs/batch2 holds the seed taken from bfd7b265 on 21 December 2026 (seed.csv and
+# consolidation_snapshot/); copy both to outputs/runs/batch6 so batch 6 reads the same run.
 uv run python scripts/fill_place_cache.py --batch 2 --input-csv outputs/runs/batch2/seed.csv
 AZURE_AI_AGENT_NAME=waste-ai-search-gpt-5-6-terra uv run waste-ai-search search \
   --run-id batch2 --batch 2 --workers 3
