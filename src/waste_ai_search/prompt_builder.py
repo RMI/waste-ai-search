@@ -14,6 +14,7 @@ from .credibility import (
 from .geocoder import NEAR_KM, OTHER_SITES_FIELD, SAME_POINT_FIELD
 from .locate import prompt_point
 from .schema import (
+    COUNTRY_BATCHES,
     CONTRADICTION_CHECK_SOURCES,
     CORROBORATING_ATTRIBUTES,
     FACILITY_TYPE_ALLOWED,
@@ -248,6 +249,14 @@ LANDFILL_DIRECTIVE_ISO3 = {
     "SWE", "ISL", "LIE", "NOR",
 }
 
+# Countries whose permits, registers and news are mostly in English: batches 1 and 2, chosen as the
+# English-speaking ones (COUNTRY_BATCHES). OpenStreetMap's names there carry their country's
+# language, not the name's own: on the 15 December 2026 seed every Indian OSM site is 'hi', in
+# Kerala and Tamil Nadu too, and every South African one 'af', though "Velachery Landfill" and
+# "Volksrust Landfill" are English and documented in English. So these search in English, and
+# their sites aren't told that local records are in that language.
+ENGLISH_RECORDS_ISO3 = {*COUNTRY_BATCHES[1], *COUNTRY_BATCHES[2]}
+
 # Appended to facility_type's guidance for sites in those countries (WP-531). Existing landfills
 # had until 16 July 2009 to meet the Directive or close, so the prior covers sites that accepted
 # waste after that; an older closed site may never have been engineered. The prior holds where no
@@ -385,16 +394,17 @@ def requested_attributes(site: dict[str, Any]) -> list[str]:
     return requested
 
 
-def search_budget(max_web_searches: int) -> str:
+def search_budget(max_web_searches: int, local_language_first: bool = True) -> str:
     """Prompt text capping the agent's web searches, which Bing bills one by one (WP-545)."""
     if max_web_searches <= 0:
         return ""
+    first = ", in the local language first." if local_language_first else "."
     return f"""
 Search budget:
 - Use at most {max_web_searches} web searches in total for this site. Plan them before you start.
 - One good source often answers several attributes at once (a permit, licence, inventory or
   operator record usually states status, type, dates and capacity together), so search for such
-  records first, in the local language first.
+  records first{first}
 - Once an attribute has an authoritative source (regulator, government or operator), stop
   searching for it.
 - When the budget is spent, stop and return what you have. Leave unfound attributes out.
@@ -466,7 +476,13 @@ def build_site_prompt(
     # in Portuguese, and calling it untranslated throws that away.
     original_name = normalize_scalar(site.get("original_site_name"))
     language = normalize_scalar(site.get("source_language"))
-    translated_source = bool(language) and language.lower() not in {"en", "eng", "english"}
+    english_records = normalize_scalar(site.get("country_iso3")).upper() in ENGLISH_RECORDS_ISO3
+    if english_records and not original_name:
+        # The tag is the country's language, not the name's (ENGLISH_RECORDS_ISO3).
+        site_context.pop("source_language", None)
+    translated_source = (
+        bool(language) and language.lower() not in {"en", "eng", "english"} and not english_records
+    )
     # In the 31 October Mexico tests none of the 213 sources cited was in English but one bilingual
     # PDF, and none printed decimal coordinates, yet the agents spent searches of their six on both:
     # Terra searched English names at 43 of 50 sites, and Sol ran out of budget "before a separate
@@ -492,6 +508,11 @@ def build_site_prompt(
                 "\nGas-project records (UNFCCC CDM, Global Methane Initiative) are often in English:\n"
                 "search those in English."
             )
+    elif english_records:
+        search_how = (
+            "Search\nin English, using the site name, approximate coordinates, municipality, and admin\n"
+            "names."
+        )
     else:
         search_how = (
             "Search\nin English and in the local language, using the site name, approximate coordinates,\n"
@@ -507,14 +528,21 @@ def build_site_prompt(
             "- Search both. Treat them as one facility with two names, never as two\n"
             "  candidates: agreeing on the translated name alone is not identity confirmation."
         )
+        # In batches 1 and 2 the records are in English: the original ("Mooi River Waste Site",
+        # translated "Beautiful River") is searched first, but in English, not the country tag's.
+        search_original = (
+            "Search THIS name first, in English -\n  permits, registers and local news use it, not the translation."
+            if english_records else
+            "Search THIS name in the local language first - permits,\n"
+            "  municipal records and local news will use it, not the translation."
+        )
         names_guidance = f"""
 Names:
 - site_name has been machine-translated into English. It is often NOT what local
   sources call this facility, and searching it alone is the most common reason a
   real site looks like it has no coverage.
-- original_site_name is the name the source dataset actually recorded, in
-  source_language. Search THIS name in the local language first - permits,
-  municipal records and local news will use it, not the translation.
+- original_site_name is the name the source dataset actually recorded, in its
+  own language. {search_original}
 {search_both}
 - Give each source's own name for the facility as facility_name_in_source, exactly as
   that source spells it, in whatever script or language it uses. Do not translate it back.
@@ -525,19 +553,27 @@ Names:
         # The code is passed through rather than mapped to a language name: the corpus carries
         # 61 distinct ISO 639-1 codes and a hand-kept table of names would rot as sources arrive.
         in_that_language = (
-            "- Search it in that language. Local permits, municipal records and news coverage\n"
+            "- Search it in the local language. Local permits, municipal records and news coverage\n"
             "  are written in it, and are where this site is documented."
             if spanish else
-            "- Search it in that language as well as in English. Local permits, municipal\n"
+            "- Search it in the local language as well as in English. Local permits, municipal\n"
             "  records and news coverage are written in it, and are where this site is\n"
             "  documented."
         )
         names_guidance = f"""
 Names:
-- site_name came from a source written in '{language}' (ISO 639-1) and was
-  unchanged by translation, so it is also the source's own spelling. There is no
-  second name to search.
+- site_name was unchanged by translation, so it is also the source's own spelling.
+  There is no second name to search.
 {in_that_language}
+- Give each source's own name for the facility as facility_name_in_source, exactly as
+  that source spells it, in whatever script or language it uses. Do not translate it back.
+"""
+    elif english_records:
+        names_guidance = """
+Names:
+- site_name is the name the source dataset recorded for this facility; it has not
+  been translated. Permits, registers and news here are mostly in English: search it
+  as given.
 - Give each source's own name for the facility as facility_name_in_source, exactly as
   that source spells it, in whatever script or language it uses. Do not translate it back.
 """
@@ -549,6 +585,16 @@ Names:
 - Give each source's own name for the facility as facility_name_in_source, exactly as
   that source spells it, in whatever script or language it uses. Do not translate it back.
 """
+    if language and language.lower() not in {"en", "eng", "english"} and not english_records:
+        # Translation tagged each name with its country's language (get_country_languages, in the
+        # ingestion repo), not the name's own: French names in Wallonia are 'nl', French and Italian
+        # ones in Switzerland 'de' (batch 6, 15 December 2026 seed).
+        names_guidance += (
+            f"- source_language '{language}' (ISO 639-1) is the country's main language, not a reading of\n"
+            "  this name:"
+            " where the name or its municipality is in another of the country's languages,\n"
+            "  search in that one.\n"
+        )
     operator_name = operator_named(site)
     if operator_name:
         names_guidance += (
@@ -715,7 +761,7 @@ Names:
 
 Task:
 Find source-backed data for this site, recorded as a waste disposal facility. {search_how}
-{search_budget(max_web_searches)}{names_guidance}
+{search_budget(max_web_searches, local_language_first=not english_records)}{names_guidance}
 Only the attributes listed below are wanted. Everything else about this facility is
 already known and must not be researched or returned.
 

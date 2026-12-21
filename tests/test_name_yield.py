@@ -591,6 +591,42 @@ def test_batch_5s_names_are_sorted_like_batch_4s(name, original, expected):
         ("Кучное выщелачивание", "", MINING),
         ("Owned by Kaolin AD", "", NOT_A_NAME),
         ('Owned by "Asarel Medet"', "", NOT_A_NAME),
+        # The 15 December seed's new sites.
+        ("Discharge", "Décharge", GENERIC),  # Belgium's French "Décharge", translated
+        ("Ancienne discharge", "Ancienne décharge", GENERIC),
+        ("Discharge de Mont-Saint-Guibert", "", NAMED),
+        ("Mineral landfill", "Mineralstoffdeponie", GENERIC),
+        ("Chemical waste landfill.", "Skládka chemického odpadu.", GENERIC),
+        ("Deșeuri chimice", "", GENERIC),
+        ("Depozit temporar deșeuri", "", GENERIC),
+        ("Settling tanks", "", GENERIC),
+        ("Bassin Margine", "", GENERIC),  # Tunisia: an olive mill's wastewater pond
+        ("Ecocentro", "", GENERIC),  # Portugal: a recycling drop-off
+        ("Ecocentro de Évora", "", NAMED),
+        ("geometry is estimated from imagery.", "", NOT_A_NAME),  # Philippines
+        ("Closed for rehabilitation", "", NOT_A_NAME),  # South Africa: a state note
+        ("Disused like all trash landfills in Switzerland", "", NOT_A_NAME),
+        ("GLAVNA", "", GENERIC),  # Serbian: "main"
+        ("PREDIO", "", GENERIC),
+        ("XYTA", "", GENERIC),  # ΧΥΤΑ in Latin letters
+        ("Gunoieriște", "", GENERIC),
+        ("Altstoffsammelzentrum", "", GENERIC),
+        ("Grünkompostierungsanlage", "", GENERIC),
+        ("tires, plastics, big trash", "", GENERIC),
+        ("Landfill-Complex", "Свалка -Комплекс", GENERIC),
+        ("Ex-Warehouse", "مخزن سابق", GENERIC),
+        ("Technical services of the city", "technické služby města", GENERIC),
+        ("sandpit", "pískovna", GENERIC),
+        ("Oatslie Sandpit Landfill Site, Roslin", "", NAMED),  # a landfill in an old sandpit
+        ("Primary leaching", "Primääriliuotus", MINING),  # Finland: a mine's leach heap
+        ("Roaster", "Pasuteläjä", MINING),
+        ("Phosphate forest", "Фосфатна гора", MINING),
+        ("ІнГОК", "", MINING),  # Ukraine: a mining and processing combine
+        ("шахта №21 Вознесенского рудника", "", MINING),
+        ("Tar pit Vasse", "Teerput Vasse", MINING),
+        ("Dredging sludge depot IJsseloog", "Baggerspeciedepot IJsseloog", MINING),
+        ("Selinevej Slaggeplads", "", MINING),
+        ("Fosta Haldina Bocșa", "", MINING),
     ],
 )
 def test_batch_2_and_6_names_are_sorted_like_batch_5s(name, original, expected):

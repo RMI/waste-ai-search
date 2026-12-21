@@ -211,7 +211,7 @@ def test_translated_source_keeps_its_language_when_the_name_is_unchanged():
         attributes=["operator"],
     )
     assert "'pt' (ISO 639-1)" in prompt
-    assert "Search it in that language as well as in English" in prompt
+    assert "Search it in the local language as well as in English" in prompt
     # It is not a translation-mismatch case, and it is not an untranslated-source case.
     assert "machine-translated" not in prompt
     assert "it has not\n  been translated" not in prompt
@@ -423,7 +423,7 @@ def test_a_spanish_site_is_searched_in_spanish_and_never_by_its_coordinates():
             "country_iso3": "MEX", "latitude": "20.74182013", "longitude": "-102.5077198"}
     prompt = flat(site)
     assert SPANISH_TASK in prompt and OLD_TASK not in prompt
-    assert "Search it in that language. Local permits, municipal records and news coverage are written in it" in prompt
+    assert "Search it in the local language. Local permits, municipal records and news coverage are written in it" in prompt
     assert "as well as in English" not in prompt
     # The coordinates in the site context only check a source's place.
     assert "never use the coordinates in the site context (rounded to about 1 km, for checking places only)" in prompt
@@ -593,3 +593,79 @@ def test_close_spellings_are_tried_before_a_site_is_called_undocumented(site):
         "- Our recorded name may be misspelt or garbled: if it finds nothing, try close spellings (El Salto for "
         "El Asalto) before concluding the site is undocumented."
     ) in names
+
+
+def test_an_english_records_country_searches_in_english_whatever_osm_tagged_its_name():
+    """OSM tags a name with its country's language: every Indian site 'hi', in Kerala and Tamil
+    Nadu too, and every South African one 'af', though their names and records are in English
+    (batch 2, 15 December 2026 seed). Batches 1 and 2 search in English."""
+    prompt = build_site_prompt(
+        {
+            "site_id": "19777",
+            "site_name": "Velachery Landfill",
+            "original_site_name": "",
+            "source_language": "hi",
+            "country_iso3": "IND",
+        },
+        attributes=["operator"],
+        max_web_searches=6,
+    )
+    assert "'hi' (ISO 639-1)" not in prompt
+    assert "Search it in the local language" not in prompt
+    assert "mostly in English: search it\n  as given" in prompt
+    assert "Search\nin English, using the site name" in prompt
+    assert "in the local language" not in prompt
+    assert "such\n  records first.\n" in prompt
+    assert '"source_language"' not in prompt
+
+
+def test_an_english_records_country_still_searches_a_names_original_spelling():
+    """Mooi River became "Beautiful River" in translation; the original is what sources use."""
+    prompt = build_site_prompt(
+        {
+            "site_id": "1",
+            "site_name": "Beautiful River Waste Site",
+            "original_site_name": "Mooi River Waste Site",
+            "source_language": "af",
+            "country_iso3": "ZAF",
+        },
+        attributes=["operator"],
+    )
+    assert "Search THIS name first, in English" in prompt
+    assert "in the local language" not in prompt
+    assert "Mooi River Waste Site" in prompt
+
+
+def test_other_countries_keep_searching_in_their_language():
+    prompt = build_site_prompt(
+        {"site_id": "2", "site_name": "Kiimassuo", "source_language": "fi", "country_iso3": "FIN"},
+        attributes=["operator"],
+    )
+    assert "'fi' (ISO 639-1)" in prompt
+    assert "in English and in the local language" in prompt
+
+
+def test_a_name_in_another_of_its_countrys_languages_is_searched_in_that_one():
+    """Translation tags a name with its country's language: Wallonia's French names are 'nl'."""
+    prompt = build_site_prompt(
+        {
+            "site_id": "3",
+            "site_name": "CET de Mont-Saint-Guibert",
+            "source_language": "nl",
+            "country_iso3": "BEL",
+            "municipality": "Mont-Saint-Guibert",
+            "admin1": "Brabant wallon",
+        },
+        attributes=["operator"],
+    )
+    assert "source_language 'nl' (ISO 639-1) is the country's main language" in prompt
+    assert "another of the country's languages,\n  search in that one" in prompt
+    assert "written in 'nl'" not in prompt
+
+
+def test_an_english_name_is_not_told_about_its_countrys_language():
+    prompt = build_site_prompt(
+        {"site_id": "5", "site_name": "City Landfill", "source_language": "en", "country_iso3": "GBR"},
+        attributes=["operator"],
+    )
+    assert "main language" not in prompt

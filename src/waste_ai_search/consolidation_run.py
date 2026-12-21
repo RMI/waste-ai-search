@@ -9,8 +9,9 @@ read the same sites:
 
 - `CONSOLIDATION_RUN_ID`, when set, pins one run exactly;
 - otherwise the newest run for `CONSOLIDATION_STRATEGY` and `ENTITY_LINKAGE_STRATEGY`, both
-  `legacy_replica_v1` by default. The newest run overall can be a colleague's experiment against
-  another crosswalk.
+  `precise_v1` by default, as Climate TRACE's have been since 6 November 2026 (`legacy_replica_v1`
+  until dev was rebuilt on 15 December, which left no run of it). The newest run overall can be a
+  colleague's experiment against another crosswalk.
 
 Every failure stops the run rather than falling back: reading the wrong run would silently change
 which sites are searched.
@@ -33,8 +34,8 @@ RUN_COLUMNS = [
     "entity_linkage_run_id",
     "consolidation_created_date",
 ]
-DEFAULT_CONSOLIDATION_STRATEGY = "legacy_replica_v1"
-DEFAULT_ENTITY_LINKAGE_STRATEGY = "legacy_replica_v1"
+DEFAULT_CONSOLIDATION_STRATEGY = "precise_v1"
+DEFAULT_ENTITY_LINKAGE_STRATEGY = "precise_v1"
 
 # Newest first, by the date consolidation stamps on every row of a run; the id is a uuid4 and says
 # nothing about time, so it only breaks ties. A run with no date sorts last rather than first.
