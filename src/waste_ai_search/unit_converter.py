@@ -505,7 +505,7 @@ def parse_numbers(value: str, unit: str = "") -> tuple[list[float], float]:
     elif re.search(r"\b(thousand|k)\b", text):
         multiplier = 1_000.0
     else:
-        unit_text = _plain(unit.lower())
+        unit_text = _plain(_spelled_out(unit).lower())
         for words, scale in _MAGNITUDES:
             if re.search(words, text) or re.search(words, unit_text):
                 multiplier = scale
@@ -530,7 +530,8 @@ def _without_thousands_groups(text: str) -> str:
 def _plain(text: str) -> str:
     """Text with its accents taken off: "millón" reads as "millon"."""
     decomposed = unicodedata.normalize("NFKD", text)
-    return "".join(c for c in decomposed if not unicodedata.combining(c))
+    # Recomposed: NFKD splits a Korean syllable (톤, 만) into letters that aren't accents (batch 6).
+    return unicodedata.normalize("NFC", "".join(c for c in decomposed if not unicodedata.combining(c)))
 
 
 # A magnitude written out as a word, in English or the languages _FOREIGN_UNITS reads, whole words
@@ -545,18 +546,45 @@ _MAGNITUDES = [
      # Batch 4: German Mrd., Russian млрд and миллиард, Turkish milyar.
      r"|\bmrd\b|\bмлрд\b|\bмиллиард\w*|\bmilyar\b"
      # Batch 5: Polish and Italian mld., Polish miliard(y), Indonesian miliar.
-     r"|\bmld\b|\bmiliard(?:y|ow)?\b|\bmiliar\b", 1_000_000_000.0),
-    (r"亿", 100_000_000.0),
+     r"|\bmld\b|\bmiliard(?:y|ow)?\b|\bmiliar\b"
+     # Batch 6: Romanian, Czech and Slovak miliard(e/y), Ukrainian мільярд, Bulgarian милиард,
+     # Nordic and Dutch miljard/milliard, Finnish miljardi, South Slavic and Lithuanian milijard,
+     # Greek δισεκατομμύρια, Arabic مليار, Persian میلیارد.
+     r"|\bmiliard\w*|\bмільярд\w*|\bмилиард\w*|\bmiljard\w*|\bmilliard\w*|\bmilijard\w*"
+     r"|\bδισ(?:εκατομμυρι\w*|\.)|مليار|میلیارد", 1_000_000_000.0),
+    # Chinese 亿, and Japanese and Taiwanese 億; Korean 억 after a number or opening the unit.
+    (r"亿|億|(?:(?<=[\d.])|^)\s*억", 100_000_000.0),
+    # India's crore and lakh (batch 2): "2 crore", "1.5 lakh tonnes" read as 2 and 1.5.
+    (r"\bcrores?\b|करोड", 10_000_000.0),
     (r"\bmillions?\b|\bmillon(?:es)?\b|\bmilh(?:ao|oes)\b|\bmilion[ei]\b|\bmillionen\b"
      r"|\bmio\b|\bмлн\b|\bмиллион\w*|\bmilyon\b"
      # Batch 5: Polish and Italian mln, Polish milion(y), Indonesian juta.
-     r"|\bmln\b|\bmilion(?:y|ow)?\b|\bjuta\b", 1_000_000.0),
-    (r"万", 10_000.0),
+     r"|\bmln\b|\bmilion(?:y|ow)?\b|\bjuta\b"
+     # Batch 6: Romanian milioane, Czech milionů, Ukrainian мільйон, Bulgarian and Serbian милион,
+     # Swedish miljon(er), Estonian miljon, Finnish miljoona(a) and milj., Dutch miljoen, Danish
+     # and Norwegian million(er), Hungarian millió, South Slavic and Lithuanian milijun/milijon,
+     # Greek εκατομμύρια and εκατ. (not εκατό, a hundred), Arabic مليون and ملايين, Persian میلیون.
+     # Czech and Slovak write a million "mil." with its dot; Spanish and Portuguese "mil", a
+     # thousand, have none.
+     r"|\bmilion\w*|\bmilioan\w*|\bмільйон\w*|\bмилион\w*|\bmiljon\w*|\bmiljoon\w*|\bmilj\b"
+     r"|\bmiljoen\w*|\bmillion\w*|\bmillio\b|\bmilijun\w*|\bmilijon\w*|\bεκατομμυρι\w*|\bεκατ\."
+     r"|مليون|ملايين|میلیون|\bmil\.", 1_000_000.0),
+    (r"\blakhs?\b|\blacs?\b|लाख", 100_000.0),
+    # Chinese 万, its traditional 萬 (Taiwan), and Korean 만 after a number or opening the unit.
+    (r"万|萬|(?:(?<=[\d.])|^)\s*만", 10_000.0),
     # Not Spanish "miles" (thousands), which is the English unit too; "5 mil" is how a figure is written.
     (r"\bthousands?\b|\bmil\b|\bmilliers?\b|\bmille\b|\bmila\b|\btausend\b"
      r"|\btsd\b|\bтыс\w*|\bbin\b"
      # Batch 5: Polish tys. and tysiąc, tysięcy; Indonesian ribu.
-     r"|\btys\w*|\bribu\b", 1_000.0),
+     r"|\btys\w*|\bribu\b"
+     # Batch 6: Romanian mii, Ukrainian тис., Bulgarian хил. and хиляди, Serbian хиљада and
+     # hiljada, Macedonian илјади, Czech, Slovak and Slovenian tis. and tisíc, Croatian tisuća,
+     # Hungarian ezer, Finnish and Estonian tuhat(ta), Nordic tusen and tusind, Dutch duizend,
+     # Lithuanian and Latvian tūkst., Greek χιλιάδες and χιλ. (not χιλιόμετρα), Arabic ألف and
+     # آلاف, Persian هزار; Japanese 千 and Korean 천 after a number.
+     r"|\bmii\b|\bтис\w*|\bхил\w*|\bхиљ\w*|\bhiljad\w*|\bилј\w*|\btis\w*|\btisuc\w*|\bezer\b"
+     r"|\btuhat\w*|\btusen\b|\btusind\w*|\bduizend\w*|\btukst\w*|\bχιλ(?!ιομ)\w*"
+     r"|\bالف\b|\bالاف\b|هزار|(?:(?<=[\d.])|^)\s*千|(?:(?<=[\d.])|^)\s*천", 1_000.0),
 ]
 
 
@@ -588,7 +616,7 @@ _FOREIGN_UNITS = [
     (r"\b(?:kilogramos?|quilogramas?|kilogrammes?|kilogramm[ei]?|kilogram(?:y|ow|ach))\b", "kg"),
     (r"\b(?:kilometros?|quilometros?|kilometres?|chilometri)\s+(?:cuadrados?|quadrados?|carres?|quadrati|quadri"
      r"|quadrats?)\b|\bquadratkilometer\b|\bkilometr(?:y|ow|a)?\s+kwadratow\w*|\bkilometer\s+persegi\b", "square kilometers"),
-    (r"\b(?:metros?|metres?|metri)\s+(?:cuadrados?|quadrados?|carres?|quadrati|quadri|quadrats?)\b|\bquadratmeter\b"
+    (r"\b(?:metros?|metres?|metri)\s+(?:cuadrados?|quadrados?|carres?|quadrati|quadri|quadrats?|patrat\w*)\b|\bquadratmeter\b"
      r"|\bmetr(?:y|ow|a)?\s+kwadratow\w*|\bmeter\s+persegi\b|\bmq\b", "square meters"),
     (r"\b(?:metros?|metres?|metri)\s+(?:cubicos?|cubes?|cubi|cubics?)\b|\bkubikmeter\b"
      r"|\bmetr(?:y|ow|a)?\s+szescienn\w*|\bmeter\s+kubik\b|\bn?mc\b", "cubic meters"),
@@ -621,31 +649,95 @@ _FOREIGN_UNITS = [
     (r"\b(?:metros?|metri|metre)\b", "meters"),
     # German "t/a" is tonnes a year.
     (r"\bt\s*/\s*a\b", "t/year"),
+    # Batch 6. Tonnes: Finnish tonni(a), Bulgarian, Ukrainian, Belarusian, Serbian and Macedonian
+    # тон/тона/тони (Russian тонн above), Czech and Slovak tuna/tun/tuny, Hungarian tonna,
+    # Lithuanian tonos/tonų, Greek τόνοι/τόνων, Malay tan, Arabic طن and أطنان, Persian تن,
+    # Japanese トン, Korean 톤. A bare "ton" is left to the foreign-word check below, as Swedish,
+    # Danish, Dutch and Slovenian "ton" are tonnes only beside one of their words.
+    (r"\btonni\w*|\bтон\w*|\btun(?:a|y|u|ou|ach|ami)?\b|\btonna\b|\bton(?:os|u)\b|\bτον(?:οι|ων|ους|ο)\b"
+     r"|\btan\b|\bطن\b|\bاطنان\b|\bتن\b", "tonnes"),
+    (r"トン|톤", " tonnes "),
+    # Square and cubic metres, and square kilometres: Romanian metri pătrați and mp, Finnish
+    # neliömetri and kuutiometri, Dutch vierkante and kubieke meter, Czech and Slovak čtverečních,
+    # štvorcových, krychlových and kubických metrů, Nordic kvadratmeter (kubikmeter above),
+    # Hungarian négyzetméter and köbméter, Greek τετραγωνικά and κυβικά μέτρα (τ.μ.), South Slavic
+    # četvornih, kvadratnih and kubičnih metara/metrov, Lithuanian kvadratinių and kubinių metrų,
+    # Latvian kvadrātmetri and kubikmetri, Estonian ruutmeetrit and kuupmeetrit, Arabic متر مربع
+    # and مكعب, Japanese 平方メートル and 立方メートル, Taiwan's 平方公尺 and 立方公尺, Korean 제곱미터,
+    # 평방미터, 세제곱미터 and 입방미터. Before the bare metres below.
+    (r"\bneliokilometri\w*|\bkvadratkilomet\w*|\bvierkante\s+kilometer\w*|\bkm\s*²", "square kilometers"),
+    (r"\bmp\b|\bneliometri\w*|\bvierkante\s+meter\w*|\bmetr\w*\s+(?:ctverecn|stvorcov)\w*"
+     r"|\b(?:ctverecn|stvorcov)\w*\s+metr\w*|\bkvadratmet\w*|\bnegyzetmeter\w*|\bτετραγωνικ\w*\s+μετρ\w*|\bτ\.?\s?μ\.?(?!\w)"
+     r"|\b(?:cetvorn|kvadratn|kvadratin)\w*\s+met(?:ar|r)\w*|\bruutmeetr\w*|\bمتر\s+مربع|\bمترمربع", "square meters"),
+    (r"平方メートル|平方公尺|제곱미터|평방미터|㎡", " square meters "),
+    (r"\bkuutiometri\w*|\bkubieke\s+meter\w*|\b(?:krychlov|kubick|kubicn|kubin)\w*\s+met(?:ar|r)\w*"
+     r"|\bkobmeter\w*|\bkubikmetr\w*|\bκυβικ\w*\s+μετρ\w*|\bkuupmeetr\w*|\bمتر\s+مكعب", "cubic meters"),
+    (r"立方メートル|立方公尺|세제곱미터|입방미터|㎥", " cubic meters "),
+    # Hectares: hektar in Nordic, Czech, Slovak, Hungarian, South Slavic, Baltic and Malay forms
+    # (above, German and Polish ones), Finnish hehtaari, Bulgarian and Macedonian хектар, Greek
+    # εκτάρια, Arabic and Persian هكتار/هکتار, Japanese ヘクタール, Korean 헥타르.
+    (r"\bhektar\w*|\bhehtaari\w*|\bхектар\w*|\bεκταρι\w*|\bهكتار\w*|\bهکتار\w*", "hectares"),
+    (r"ヘクタール|헥타르", " hectares "),
+    # Bulgarian декар (дка) and Greek στρέμμα, a decare each: 1,000 m2.
+    (r"\bдекар\w*|\bдка\b|\bστρεμμ\w*", "decares"),
+    # Taiwan's traditional 噸 and 公頃 (a tonne and a hectare, simplified 吨 and 公顷 above).
+    (r"公噸|噸", " tonnes "),
+    (r"公頃", " hectares "),
 ]
 # Words showing a unit is written in a language where "ton" is the metric tonne, though no unit
 # word above matched: Turkish "milyon ton", German "Mio. t", Polish "tys. ton", Indonesian "ribu ton".
 _FOREIGN_MARKERS = (
     r"\b(?:bin|milyon|milyar|mio|mrd|tsd|тыс\w*|млн|млрд"
-    r"|tys\w*|mln|mld|milion\w*|miliard\w*|ribu|juta|miliar)\b"
+    r"|tys\w*|mln|mld|milion\w*|miliard\w*|ribu|juta|miliar"
+    # Batch 6: Swedish "tusen ton", Dutch "duizend ton", Slovenian "tisoč ton", and the like.
+    r"|mii|тис\w*|хил\w*|tis\w*|tisuc\w*|ezer|tuhat\w*|tusen|tusind\w*|duizend\w*|tukst\w*|milj"
+    r"|miljoen\w*|miljon\w*|miljoon\w*|milioan\w*|milijun\w*|milijon\w*|miljard\w*)\b"
 )
 # "por día", "par jour", "al giorno", "pro Tag", "/día", "diarias": a time denominator. Batch 5:
-# Polish "na rok", "na dobę"; Indonesian and Catalan "per hari", "per any".
-_PER = r"\s*(?:\b(?:por|par|pro|al|all'|в|na|per|setiap)\s*|/\s*)"
+# Polish "na rok", "na dobę"; Indonesian and Catalan "per hari", "per any". Batch 6: Romanian "pe
+# an", Czech "za rok", Swedish "om året", Ukrainian and Bulgarian "на рік", Greek "ανά έτος",
+# Arabic "في السنة".
+_PER = r"\s*(?:\b(?:por|par|pro|al|all'|в|na|per|setiap|pe|za|om|на|ανα|في)\s*|/\s*)"
 _FOREIGN_PERIODS = [
-    (_PER + r"(?:dia|jour|giorno|tag|сут\w*|день|gun|dobe|doba|dzien|hari)\b|\s*\b(?:diari[ao]s?|quotidien(?:ne)?s?"
-     r"|giornalier[ei]|taglich|ежедневно|в\s+сутки|gunluk|gunde|dziennie|dobowo|harian)\b", "/day"),
-    (_PER + r"(?:semana|semaine|settimana|woche|неделю|hafta|tydzien|minggu)\b|\s*\b(?:semanal(?:es)?|hebdomadaires?"
+    (_PER + r"(?:dia|jour|giorno|tag|сут\w*|день|gun|dobe|doba|dzien|hari"
+     # Batch 6: Romanian zi, Finnish päivä and vrk (vuorokausi), Dutch and Nordic dag, dygn and døgn,
+     # Czech and Slovak den, Ukrainian добу, Bulgarian and Serbian ден and дан, Hungarian nap,
+     # Greek ημέρα, South Slavic dan, Lithuanian para and diena, Estonian päev, Arabic يوم, Persian روز.
+     r"|zi|paiva\w*|vrk|vuorokau\w*|dag|dygn|døgn|den|добу|ден|дан|nap|ημερα|dan|para|diena|paev\w*"
+     r"|يوم|اليوم|روز)\b|\s*\b(?:diari[ao]s?|quotidien(?:ne)?s?"
+     r"|giornalier[ei]|taglich|ежедневно|в\s+сутки|gunluk|gunde|dziennie|dobowo|harian"
+     r"|zilnic|dagelijks|denne|dagligen|daglig|naponta|дневно|dnevno|ημερησιως|يوميا|روزانه|sehari)\b", "/day"),
+    (_PER + r"(?:semana|semaine|settimana|woche|неделю|hafta|tydzien|minggu|week|saptamana|viikko|tyden"
+     r"|tyzden|vecka|uge|uke|het|εβδομαδα|tjedan|teden|тиждень|седмица|savaite)\b|\s*\b(?:semanal(?:es)?|hebdomadaires?"
      r"|settimanal[ei]|wochentlich|еженедельно|haftalık|tygodniowo|mingguan)\b", "/week"),
-    (_PER + r"(?:mes|mois|mese|monat|мес\w*|ay|miesiac|bulan)\b|\s*\b(?:mensual(?:es)?|mensuel(?:le)?s?|mensil[ei]"
+    (_PER + r"(?:mes|mois|mese|monat|мес\w*|ay|miesiac|bulan|maand|luna|kuukau\w*|mesic|mesiac|manad"
+     r"|maned|honap|μηνα|mjesec|mesec|місяць|месец|menesi)\b|\s*\b(?:mensual(?:es)?|mensuel(?:le)?s?|mensil[ei]"
      r"|monatlich|ежемесячно|aylık|miesiecznie|bulanan)\b", "/month"),
-    (_PER + r"(?:ano|an|anno|jahr|год\w*|yıl|rok|any|tahun)\b|\s*\b(?:anual(?:es)?|anuals|annuel(?:le)?s?|annu[ei]"
-     r"|jahrlich|ежегодно|yıllık|yılda|rocznie|tahunan|setahun)\b", "/year"),
-    (_PER + r"(?:hora|heure|ora|stunde|час|ч|saat|godz\w*|jam)\b", "/hour"),
+    (_PER + r"(?:ano|an|anno|jahr|год\w*|yıl|rok|any|tahun"
+     # Batch 6: Finnish vuosi and "t/v", Dutch jaar, Nordic år, Ukrainian рік, Hungarian év, Greek
+     # έτος and χρόνο, South Slavic godina, Slovenian leto, Lithuanian metai, Latvian gads, Estonian
+     # aasta, Arabic سنة and عام, Persian سال. (Bulgarian "год." is the Russian year, above.)
+     r"|vuo\w*|v|jaar|ar|aret|рік|року|ev|ετος|χρονο|godin\w*|leto|metus|metai|gad\w*|aasta\w*"
+     r"|سنة|السنة|عام|العام|سال)\b|\s*\b(?:anual(?:es)?|anuals|annuel(?:le)?s?|annu[ei]"
+     r"|jahrlich|ежегодно|yıllık|yılda|rocznie|tahunan|setahun"
+     r"|anual|jaarlijks|arligen|arlig|rocne|щорічно|годишн\w*|evente|ετησιως|godisnje|годишње|letno"
+     r"|سنويا|سالانه)\b", "/year"),
+    (_PER + r"(?:hora|heure|ora|stunde|час|ч|saat|godz\w*|jam"
+     # Batch 6: Dutch uur, Swedish timme, Danish and Norwegian time, Finnish tunti, Czech and Slovak
+     # hodina, Greek ώρα, Slovenian uro, Ukrainian годину, Lithuanian valanda, Arabic ساعة.
+     r"|uur|timme|time|tunti\w*|tunnissa|hod\w*|ωρα|uro|sat|годину|valand\w*|ساعة)\b", "/hour"),
     # Chinese: 吨/日 and 每天 a day, 万吨/年 and 每年 a year.
     (r"\s*(?:/|每)\s*(?:日|天)", "/day"),
     (r"\s*(?:/|每)\s*周", "/week"),
     (r"\s*(?:/|每)\s*月", "/month"),
     (r"\s*(?:/|每)\s*年", "/year"),
+    # Japanese 時間 an hour; Korean 일 and 하루 a day, 주 a week, 월 a month, 년 and 연 a year, 시간 an hour.
+    (r"\s*/\s*(?:時間|時)", "/hour"),
+    (r"\s*/\s*(?:일|하루)", "/day"),
+    (r"\s*/\s*주", "/week"),
+    (r"\s*/\s*월", "/month"),
+    (r"\s*/\s*(?:년|연)|\s*연간", "/year"),
+    (r"\s*/\s*시간", "/hour"),
 ]
 
 
@@ -653,8 +745,7 @@ def _in_english(text: str) -> str:
     """A unit written in another language, in English. "ton" counts as tonnes only beside words in
     one of those languages ("ton/día"), where it means the metric tonne; an English "tons" stays
     ambiguous."""
-    decomposed = unicodedata.normalize("NFKD", text)
-    text = "".join(c for c in decomposed if not unicodedata.combining(c))
+    text = _plain(text)
     foreign = len(re.findall(_FOREIGN_MARKERS, text))
     for pattern, english in (*_FOREIGN_UNITS, *_FOREIGN_PERIODS):
         text, count = re.subn(pattern, english, text)
@@ -665,11 +756,7 @@ def _in_english(text: str) -> str:
 
 
 def normalize_unit_text(value: str) -> str:
-    # German reports give tonnes as Mg (megagrams), which lowercasing would make milligrams, and
-    # as "to" ("to/a", "to/Jahr"). Both before lowering. Batch 4 practice run, 16 November 2026.
-    value = re.sub(r"\bMg\b", "tonnes", value)
-    value = re.sub(r"\b[Tt]o(?=\s*/)", "tonnes", value)
-    text = _in_english(value.lower().strip())
+    text = _in_english(_spelled_out(value).lower().strip())
     # Gas-flow abbreviations bundle the volume scale and the time denominator into one token, so
     # split them out or the per-day factor is silently lost. MMCFD is the spec's own example.
     text = re.sub(r"\bmmscfd\b|\bmmcfd\b", "mmcf/day", text)
@@ -686,6 +773,24 @@ def normalize_unit_text(value: str) -> str:
     text = re.sub(r"/y\b", "/year", text)
     text = re.sub(r"\s+per\s+", "/", text)
     return re.sub(r"\s+", " ", text)
+
+
+def _spelled_out(value: str) -> str:
+    """Abbreviations whose case says what they are, spelled out before lowering.
+
+    German reports give tonnes as Mg (megagrams), which lowercasing would make milligrams, and as
+    "to" ("to/a", "to/Jahr") (batch 4 practice run, 16 November 2026). India's (batch 2): MT is a
+    metric tonne there (a megatonne is "Mt", left unread), TPD tonnes a day and TPA a year, MTPA a
+    million tonnes a year; kt is a kilotonne. Spelled out, the magnitude in "MTPA" and "kt" is a
+    word parse_numbers reads."""
+    value = re.sub(r"\bMg\b", "tonnes", value)
+    value = re.sub(r"\b[Tt]o(?=\s*/)", "tonnes", value)
+    value = re.sub(r"\bMTPA\b", "million tonnes/year", value)
+    value = re.sub(r"\bM?TPD\b|\bMTD\b", "tonnes/day", value, flags=re.IGNORECASE)
+    value = re.sub(r"\bTPA\b", "tonnes/year", value, flags=re.IGNORECASE)
+    value = re.sub(r"\bTPH\b", "tonnes/hour", value, flags=re.IGNORECASE)
+    value = re.sub(r"\bMTs?\b", "metric tonnes", value)
+    return re.sub(r"\b[kK][tT]\b", "thousand tonnes", value)
 
 
 def mass_to_metric_tonnes_factor(unit_text: str) -> tuple[float | None, str, str]:
