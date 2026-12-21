@@ -540,6 +540,63 @@ def test_batch_5s_names_are_sorted_like_batch_4s(name, original, expected):
     assert name_class(name, original) == expected
 
 
+@pytest.mark.parametrize(
+    ("name", "original", "expected"),
+    [
+        # Batches 2 and 6, from the 23 October seed. Untranslated Waste Atlas and E-PRTR names.
+        ("Groapă de gunoi", "", GENERIC),  # Romanian, a garbage pit
+        ("Groapa de gunoi ecologică", "", GENERIC),
+        ("Depozit de deșeuri", "", GENERIC),  # Moldova
+        ("Gunoiște", "", GENERIC),
+        ("Depo", "", GENERIC),  # Bulgaria, in Latin letters
+        ("Depo za neopasni otpadatsi", "", GENERIC),
+        ("Regionalno depo za neopasni otpadatsi za obshtinite", "", GENERIC),
+        ("Regionalno depo za neopasni otpadatsi za obshtinite Pernik, Radomir", "", NAMED),
+        ("Deponija d.o.o.", "", GENERIC),
+        ("Décharge publique", "", GENERIC),  # Algeria
+        ("Décharge publique C.E.T", "", GENERIC),
+        ("Décharge margine", "", GENERIC),  # Tunisia: olive mills' waste
+        ("Lixeira", "", GENERIC),  # Angola
+        ("Botadero municipal", "", GENERIC),
+        ("Botadero de Chuquicamata", "", NAMED),
+        ("Reststoffdeponie", "", GENERIC),  # a word ending in one for a landfill is one
+        ("Reststoffdeponie Graschnitz", "", NAMED),
+        ("Ehem. PWA-Betriebsdeponie", "", NAMED),  # but not across a hyphen: PWA is the firm
+        ("Avfallsanläggning", "", GENERIC),
+        ("LÖT  AVFALLSANLÄGGNING", "", NAMED),
+        ('Deponia "Isen Shabani"', "", NAMED),  # Kosovo
+        # Translations: Romanian rampă became "ramp", Spanish basurero "Trash can", Algeria's Arabic
+        # public dump "General dispenser".
+        ("HOUSEHOLD WASTE RAMP", "RAMPA DE DESEURI MENAJERE", GENERIC),
+        ("CITY GARBAGE RAMP", "RAMPA DE GUNOI ORASENEASCA", GENERIC),
+        ("Trash can", "Basurero", GENERIC),
+        ("Illegal trash can", "Нелегальний смітник", GENERIC),
+        ("Trash can of San Pedro", "", NAMED),
+        ("General dispenser", "مفرغة عمومية", GENERIC),
+        ("Technical Landfill of Waste", "الردم التقني للنفايات", GENERIC),
+        ("Rural landfill", "Сільське сміттєзвалище", GENERIC),
+        ("Disused landfill", "Stillgelegte Mülldeponie", GENERIC),
+        ("MSW sorting station", "Станция сортировки ТКО", GENERIC),
+        ("Solid Waste Transfer Yard", "Patio de Transferencia de Desechos Sólidos", GENERIC),
+        ("Final disposal site for general waste", "一般廃棄物の最終処分場", GENERIC),
+        ("Central landfill", "Центральне сміттєзвалище", NAMED),  # says which site, as North does
+        ("Stara Zagora Landfill", "", NAMED),  # "stara" (old) beside a town still names it
+        # Mining and mine owners.
+        ("Battle Dump", "Slag Dump", MINING),  # the original's English word, mistranslated
+        ("Durban Navigation Collieries - Discard Dump", "", MINING),
+        ("Haldă Steril", "", MINING),
+        ("zgură", "", MINING),
+        ("Dump No.9", "Odval č.9", MINING),
+        ("Relave Talabre", "", MINING),
+        ("Кучное выщелачивание", "", MINING),
+        ("Owned by Kaolin AD", "", NOT_A_NAME),
+        ('Owned by "Asarel Medet"', "", NOT_A_NAME),
+    ],
+)
+def test_batch_2_and_6_names_are_sorted_like_batch_5s(name, original, expected):
+    assert name_class(name, original) == expected
+
+
 def test_a_site_known_not_to_be_municipal_is_skipped_whatever_its_name():
     """Ingestion #379's reviewers found mine dumps and sludge fields among OSM's landfills; our seed
     may also type a site so. A municipal-waste model leaves them out, so searching them is wasted."""
