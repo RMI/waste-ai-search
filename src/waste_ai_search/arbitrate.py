@@ -245,6 +245,7 @@ def extract_evidence(
                 "tier_rule_applied": rule,
                 "evidence_summary": normalize_scalar(attribute.get("evidence_summary")),
                 "quoted_evidence_short": normalize_scalar(attribute.get("quoted_evidence_short")),
+                "quoted_evidence_english": normalize_scalar(attribute.get("quoted_evidence_english")),
                 # A closing_year the source gives as planned or expected, not actual.
                 "planned": "TRUE" if name == "closing_year" and parse_tristate_bool(attribute.get("planned"))[0] else "",
                 # An incoming waste amount the source says is mainly other waste than municipal.

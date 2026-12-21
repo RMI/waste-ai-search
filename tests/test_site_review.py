@@ -207,6 +207,37 @@ def test_a_page_giving_one_key_value_checks_it_on_its_own_row(tmp_path):
     assert PLANNED_FLAG in row["flags"].splitlines()
 
 
+def test_a_quote_not_in_english_shows_its_translation(tmp_path):
+    """Batch 6's sources are in some thirty languages (Hugh, 21 December 2026): the quote stays as
+    the page writes it, to be checked against the page, and its English follows it. An English quote
+    or a translation that only repeats it adds no line."""
+    run_dir = arbitrate(tmp_path, [BRADY], {"13413": [
+        source("https://news.example/brady", "Brady Road", source_type="News report", values=[
+            {**value("closing_year", "2045"), "evidence_summary": "Expected to close.",
+             "quoted_evidence_short": "Groapa de gunoi se va închide în 2045",
+             "quoted_evidence_english": "The landfill will close in 2045"},
+        ]),
+    ]})
+    [row] = all_rows(run_dir)
+    assert row["evidence"] == (
+        "“Groapa de gunoi se va închide în 2045”\nIn English: “The landfill will close in 2045”\n"
+        "Agent: Expected to close."
+    )
+    [found] = list(csv.DictReader((run_dir / "found_values.csv").open(encoding="utf-8-sig")))
+    assert (found["quote"], found["quote_english"]) == (
+        "Groapa de gunoi se va închide în 2045", "The landfill will close in 2045",
+    )
+
+    run_dir = arbitrate(tmp_path / "again", [BRADY], {"13413": [
+        source("https://news.example/brady", "Brady Road", source_type="News report", values=[
+            {**value("closing_year", "2045"), "evidence_summary": "Expected to close.",
+             "quoted_evidence_english": "It says so."},
+        ]),
+    ]})
+    [row] = all_rows(run_dir)
+    assert row["evidence"] == "“It says so.”\nAgent: Expected to close."
+
+
 def test_a_page_giving_two_values_keeps_its_rows_to_check(tmp_path):
     run_dir = arbitrate(tmp_path, [BRADY], {"13413": [
         source("https://news.example/brady", "Brady Road", source_type="News report", values=[

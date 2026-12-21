@@ -251,12 +251,16 @@ def agent_notes(rows: list[dict[str, Any]]) -> str:
 
 
 def evidence(row: dict[str, Any]) -> str:
-    """What the SME checks a value against: the quote, the value as the page writes it where that
-    differs from what loads, and the agent's note."""
+    """What the SME checks a value against: the quote and its English translation, the value as the
+    page writes it where that differs from what loads, and the agent's note."""
     lines = []
     quote = normalize_scalar(row.get("quote"))
     if quote:
         lines.append(f"“{quote}”")
+    # Batch 6's sources are in some thirty languages, few of which the SMEs read (Hugh, 21 December).
+    english = normalize_scalar(row.get("quote_english"))
+    if quote and english and english.casefold() != quote.casefold():
+        lines.append(f"In English: “{english}”")
     written = normalize_scalar(row.get("value_as_written"))
     # "2019 year" says no more than 2019.
     if written and re.sub(r"\s+years?$", "", written) != normalize_scalar(row.get("value")):

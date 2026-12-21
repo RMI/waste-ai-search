@@ -667,6 +667,7 @@ Names:
                         "evidence_summary": "Short source-backed explanation",
                         "search_terms_used": "Search terms and languages used",
                         "quoted_evidence_short": "A short passage copied word for word from the source, in its own language",
+                        "quoted_evidence_english": "That passage in English, or blank if it is already English",
                         "planned": "true only for a closing_year the source gives as planned or expected; otherwise false",
                         "not_municipal": "true only for an incoming waste amount the source says is mainly other waste; otherwise false",
                     }
@@ -762,6 +763,8 @@ Source requirements:
 - Every source needs a clickable URL.
 - quoted_evidence_short is copied word for word from the source, in the source's own language and
   with its own figures: never translated, reworded or summarised. It is checked against the page.
+  Where it isn't in English, translate it into quoted_evidence_english, keeping its figures and
+  units as the source writes them, for a reviewer who doesn't read the language.
 - Classify each source with source_type from Definitions.source_type. Do not invent
   new source types and do not combine two with a slash. There is no catch-all: if no
   listed type genuinely fits the source, put the finding in unverified_leads rather
