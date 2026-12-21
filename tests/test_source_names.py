@@ -631,7 +631,8 @@ def test_an_english_records_country_still_searches_a_names_original_spelling():
         },
         attributes=["operator"],
     )
-    assert "Search THIS name" in prompt
+    assert "Search THIS name first, in English" in prompt
+    assert "in the local language" not in prompt
     assert "Mooi River Waste Site" in prompt
 
 

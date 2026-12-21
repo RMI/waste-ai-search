@@ -528,14 +528,21 @@ def build_site_prompt(
             "- Search both. Treat them as one facility with two names, never as two\n"
             "  candidates: agreeing on the translated name alone is not identity confirmation."
         )
+        # In batches 1 and 2 the records are in English: the original ("Mooi River Waste Site",
+        # translated "Beautiful River") is searched first, but in English, not the country tag's.
+        search_original = (
+            "Search THIS name first, in English -\n  permits, registers and local news use it, not the translation."
+            if english_records else
+            "Search THIS name in the local language first - permits,\n"
+            "  municipal records and local news will use it, not the translation."
+        )
         names_guidance = f"""
 Names:
 - site_name has been machine-translated into English. It is often NOT what local
   sources call this facility, and searching it alone is the most common reason a
   real site looks like it has no coverage.
 - original_site_name is the name the source dataset actually recorded, in its
-  own language. Search THIS name in the local language first - permits,
-  municipal records and local news will use it, not the translation.
+  own language. {search_original}
 {search_both}
 - Give each source's own name for the facility as facility_name_in_source, exactly as
   that source spells it, in whatever script or language it uses. Do not translate it back.

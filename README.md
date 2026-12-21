@@ -1011,7 +1011,8 @@ again, which was 47% of batch 5's), batch 2 is about $60 and batch 6 about $560.
 
 ```bash
 # outputs/runs/batch2 holds the seed taken from bfd7b265 on 21 December 2026 (seed.csv and
-# consolidation_snapshot/); copy both to outputs/runs/batch6 so batch 6 reads the same run.
+# consolidation_snapshot/). seed.csv is the whole corpus, all 20,193 facilities, and --batch picks
+# each batch's sites from it, so copy both to outputs/runs/batch6 for batch 6 to read the same run.
 uv run python scripts/fill_place_cache.py --batch 2 --input-csv outputs/runs/batch2/seed.csv
 AZURE_AI_AGENT_NAME=waste-ai-search-gpt-5-6-terra uv run waste-ai-search search \
   --run-id batch2 --batch 2 --workers 3
