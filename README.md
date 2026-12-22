@@ -1479,7 +1479,7 @@ marked on the amount itself.
 |---|---|
 | `<run_id>_review.xlsx` | **The SME artifact.** Its Site_Review tab lists the site–source pairs an SME needs to decide, grouped by our site (see [SME Review Workflow](#sme-review-workflow)). `accept-reviews` reads the decisions back from it. |
 | `found_values.csv` | **Every value found**, one row per site, year, source and attribute, with its status (`auto-approved`, `SME review` or `not used`) and `status_reason` (see [Filing and approving each source](#filing-and-approving-each-source)). Each row gives our site, the source and its tier, the facility the source describes (`facility_name_in_source`, `facility_name_english`, `source_address`, `stated_coordinates`) and where that puts it (`source_coordinates`, `coordinates_from`, `distance_km`, and `location_note` where there is no point), the value as converted and as written, our value for that year, the agent's quote and whether it and the location are on the page, and the pair's `review_id`. `accept-reviews` fills `sme_decision` and `loaded`. The agent's unverified leads are listed too, as not used, with the link, value, date, quote and note each gives, however the agent named them (a lead written as a whole source gives a row for each of its values), and why it didn't stand behind it in `status_reason`. The audit trail. |
-| `accepted_values.csv` | **For ingestion**, written by `accept-reviews`: one value per site, attribute and, for a yearly attribute, year, from the auto-approved pairs and those SMEs approve on Site_Review (Correct site, or Different site with `other_site_id`, where that site's field is empty). Where accepted values disagree, the best tier wins, then the newest, then the value most sources give. Columns: `run_id`, `site_id`, `site_name`, `country_iso3`, `attribute_name`, `value`, `unit`, `year`, `source_url`, `source_tier`, `approved_by` (`auto` or the reviewer), `reviewed_date`, `review_id`. Arbitrating again empties it to its header row; run `accept-reviews` again. |
+| `accepted_values.csv` | **For ingestion**, written by `accept-reviews`: one value per site, attribute and, for a yearly attribute, year, from the auto-approved pairs and those SMEs approve on Site_Review (Correct site, or Different site with `other_site_id`, where that site's field is empty). Where accepted values disagree, the best tier wins, then the newest, then the value most sources give. Columns: `run_id`, `site_id`, `site_name`, `country_iso3`, `attribute_name`, `value`, `unit`, `year`, `source_url`, `source_tier`, `approved_by` (`auto` or the reviewer), `reviewed_date`, `review_id`. Arbitrating again empties it to its header row; run `accept-reviews` again. If consolidation was rebuilt since the run was seeded, ingestion takes the copy in `rekeyed_<linkage>/` instead ([Re-keying to a rebuilt consolidation](#re-keying-to-a-rebuilt-consolidation)). |
 | `sources.csv` | One row per exact URL, with a `source_id` derived from it (see below), its tier, and how many sites cited it. |
 | `source_locations.json` | Each stated location's point, keyed by its text and country (see [Locating each source](#locating-each-source)). |
 | `page_text/` | The text of each page that loaded, one gzip file per exact URL named by its `source_id` (see [The text of each page that loads](#the-text-of-each-page-that-loads)). `found_values.csv`'s `quote_on_page` and `location_on_page` say whether each source's quote and stated location are on it. |
@@ -1747,6 +1747,10 @@ its value loads nothing, and `accept-reviews` says how many values wait on a row
 workbook doesn't have. Without a SharePoint folder, arbitrating again overwrites the run folder's
 workbook, decisions and all, so keep a copy of a reviewed workbook and pass it with `--workbook`.
 
+**If consolidation was rebuilt since the run was seeded,** its `site_id`s may name other sites now, as
+batches 4 and 5's do. Re-key `accepted_values.csv` before handing it to ingestion
+([Re-keying to a rebuilt consolidation](#re-keying-to-a-rebuilt-consolidation)).
+
 A workbook from before Site_Review has a Review_Queue tab instead, and `accept-reviews` says it
 can't read it. Batch 1's is converted by a one-off script instead
 ([Converting batch 1](#converting-batch-1-to-accepted_valuescsv)).
@@ -1971,6 +1975,62 @@ It writes `accepted_values.csv` into that folder (or `--out-dir`) and prints how
 wrote. Batch 1's SMEs' workbook, re-keyed on 6 November 2026, gives 4,775 values for 1,061 sites:
 2,686 from `resolved.csv` and 2,089 from Review_Queue. Put it in the ingestion repository's
 `DATA_DIR/ai_search/batch1/` and snapshot it like any run's.
+
+The ids in it are those of the 23 October consolidation, so re-key it once more for dev's rebuild of 15
+December ([below](#re-keying-to-a-rebuilt-consolidation)).
+
+## Re-keying to a rebuilt consolidation
+
+A run's `site_id`s are the `wastemap_id`s of the consolidation it was seeded from. Dev's rebuild of 15
+December 2026 (precise_v1, linkage `84b354aa`) reassigned every id above 18890. Batches 1, 4 and 5 have
+ids from 23 October (linkage `7a52ddae`), and more than half of them, 1,471 of 2,690, change.
+`scripts/rekey_accepted_values.py` writes a copy of `accepted_values.csv` with today's ids:
+
+```bash
+uv run waste-ai-search accept-reviews --run-id batch4
+uv run python scripts/rekey_accepted_values.py outputs/runs/batch4 --to outputs/runs/batch2
+```
+
+- `--to` is any run folder seeded from the new consolidation. Its `seed.csv` and
+  `consolidation_snapshot/` are read, so it needs no database.
+- It writes `outputs/runs/batch4/rekeyed_84b354aa/accepted_values.csv`, **the file to hand to ingestion**
+  (as `DATA_DIR/ai_search/batch4/accepted_values.csv`), and `rekey_report.csv` beside it, with what every id
+  became.
+- Run it again whenever `accept-reviews` runs again, or consolidation is rebuilt again. If nothing loads any
+  more, the copy becomes a header row too.
+- Nothing else changes: not the run's own files, nor the SMEs' workbook, whose decisions are read back by
+  the ids it was made with. `review_id` keeps the old id inside it, as it points into them.
+- `--dry-run` writes only the report. Before `accept-reviews` has run, it covers every site searched.
+- Batch 1's folder doesn't hold the crosswalk its ids are from, so name a run that does:
+  `--from outputs/runs/batch4`.
+
+**How an old id finds its site.** The old crosswalk lists the source records behind each id
+(`data_source`, `facility_id`), and the new one the site each record belongs to now:
+
+| Its records are now | What happens |
+|---|---|
+| On one site | Its values go there |
+| On several sites (split) | Its values go to one piece, never to two, which would count one landfill twice. That is the piece whose record gave the name and point the agent searched for. If several do: the one that kept the id, else has the same name, else is nearest by more than 50 m |
+| On a site another of the run's ids also becomes (merged) | Where both have a value for one attribute and year, one loads, picked as `accept-reviews` picks: best tier, then newest, then most sources, then `found_values.csv`'s order. The report lists the others, and marks a different value that tied on tier and date, for you to check. Batch 1 has no `found_values.csv`, so its values are compared by year only |
+| Linked nowhere, or a split nothing above settles | **Stops**, and only the report is written, until `--overrides` names a CSV of `old_site_id,new_site_id` |
+
+precise_v1 splits more sites than legacy_replica_v1 did, which joined any two sources' nearest records
+within 1.5 km. precise_v1 needs their names to agree, and E-PRTR often names the operator where
+OpenStreetMap names the place. Each split's `other_pieces` in the report gives the pieces left out, with
+their sources and distance.
+
+On every site searched, as of 22 December 2026:
+
+| | Site ids | Same id | New id | Split | Merged | Stopped |
+|---|---|---|---|---|---|---|
+| Batch 1 | 1,061 | 564 | 458 | 39 | 54 into 27 | 0 |
+| Batch 4 | 636 | 133 | 469 | 34 | 15 into 7 | 0 |
+| Batch 5 | 993 | 429 | 499 | 65 | 71 into 35 | 0 |
+
+Of the 138 splits, 93 keep their id. A merged id is also counted as same, new or split.
+
+It prints the sites that are now more than 1 km from where they were searched (18 across the three), and
+those under another country code (Hong Kong's three landfills in batch 5, CHN to HKG).
 
 ## Reverse Geocoding
 
