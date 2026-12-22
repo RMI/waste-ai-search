@@ -641,10 +641,7 @@ def accept(
         found[row["_found"]]["loaded"] = LOADED if id(row) in picked else NOT_LOADED
         if id(row) in picked:
             values.append(accepted_row(row, sites_by_id))
-    order = {attribute: index for index, attribute in enumerate(GAP_FILL_ATTRIBUTES)}
-    values.sort(key=lambda row: (
-        id_order(row["site_id"]), order.get(row["attribute_name"], len(order)), -int(row["year"]), row["review_id"],
-    ))
+    values.sort(key=load_order)
 
     return Acceptance(
         values=values,
@@ -742,6 +739,15 @@ def fills_empty_field(row: dict[str, Any], site: dict[str, Any]) -> bool:
         return False
     says_not_a_facility = attribute == "facility_type" and normalize_scalar(row.get("value")) == NOT_A_WASTE_FACILITY
     return not says_not_a_facility or needs_contradiction_check(site)
+
+
+ATTRIBUTE_ORDER = {attribute: index for index, attribute in enumerate(GAP_FILL_ATTRIBUTES)}
+
+
+def load_order(row: dict[str, Any]) -> tuple[Any, ...]:
+    """accepted_values.csv's order: by site, attribute, then newest year."""
+    attribute = ATTRIBUTE_ORDER.get(row["attribute_name"], len(ATTRIBUTE_ORDER))
+    return id_order(row["site_id"]), attribute, -int(row["year"]), row["review_id"]
 
 
 def accepted_row(row: dict[str, Any], sites_by_id: dict[str, dict[str, Any]]) -> dict[str, Any]:
