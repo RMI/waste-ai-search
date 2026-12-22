@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from .accept_reviews import ACCEPTED, ACCEPTED_VALUES_FILE, LOADED, load_order
-from .arbitration import decision_key, same_value
+from .arbitration import date_key, decision_key, same_value
 from .credibility import attribute_sources
 from .found_values import FOUND_VALUES_FILE, pick_values
 from .input_loader import SEED_NAME, load_sites, write_csv_records
@@ -226,12 +226,23 @@ def rekey_values(
     found: list[dict[str, Any]],
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """accepted_values.csv's rows at their new sites, and the ones set aside at merged sites, where
-    the sites' values are for one attribute and year. Each set aside carries what was kept (`_kept`)
-    and whether it gives the same value (`_same`). A row changes only in its site_id, and the name and country that go with it."""
-    dates = {
-        (row.get("review_id"), row.get("attribute_name"), row.get("year")): row.get("value_date")
-        for row in found if row.get("loaded") == LOADED
-    }
+    the sites' values are for one attribute and year. Each set aside carries what was kept (`_kept`),
+    whether it gives the same value (`_same`), and whether nothing says which of two different values
+    is better (`_tied`): one tier and one date. A row changes only in its site_id, and the name and
+    country that go with it.
+
+    `found` is the run's found_values.csv, for what accept-reviews picks by that accepted_values.csv
+    doesn't hold: the full date, and its order, which settles a tie. Batch 1 has none, so its values
+    go by year, and a tie by its own order."""
+    dates: dict[tuple[Any, ...], Any] = {}
+    order: dict[tuple[Any, ...], int] = {}
+    for index, row in enumerate(found):
+        if row.get("loaded") == LOADED:
+            field_of_pair = row.get("review_id"), row.get("attribute_name")
+            dates[(*field_of_pair, row.get("year"))] = row.get("value_date")
+            order.setdefault((*field_of_pair, row.get("year")), index)
+            # For a value an SME moved to another year, which no row here has.
+            order.setdefault(field_of_pair, index)
     moved = []
     for row in values:
         entry = rekeyed[row["site_id"]]
@@ -248,7 +259,12 @@ def rekey_values(
             "value_date": dated or (row["year"] if row.get("is_year_exact") == "TRUE" else ""),
             "_old_id": row["site_id"],
         })
-    picked = pick_values([row for row in moved if rekeyed[row["_old_id"]].merged_with], statuses=(ACCEPTED,))
+    merging = [row for row in moved if rekeyed[row["_old_id"]].merged_with]
+    merging.sort(key=lambda row: order.get(
+        (row["review_id"], row["attribute_name"], row["year"]),
+        order.get((row["review_id"], row["attribute_name"]), len(found)),
+    ))
+    picked = pick_values(merging, statuses=(ACCEPTED,))
     chosen = {id(row) for row in picked.values()}
     kept = [row for row in moved if id(row) in chosen or not rekeyed[row["_old_id"]].merged_with]
     set_aside = []
@@ -256,7 +272,10 @@ def rekey_values(
         if rekeyed[row["_old_id"]].merged_with and id(row) not in chosen:
             winner = picked[decision_key(row["site_id"], row["attribute_name"], int(row["year"]))]
             same = same_value(row["value"], winner["value"], row["attribute_name"])
-            set_aside.append({**row, "_kept": winner, "_same": same})
+            tied = not same and row["source_tier"] == winner["source_tier"] and (
+                date_key(row["value_date"]) == date_key(winner["value_date"])
+            )
+            set_aside.append({**row, "_kept": winner, "_same": same, "_tied": tied})
     # Ingestion's require_one_value_per_record refuses the whole file for one repeat.
     fields = Counter((row["site_id"], row["attribute_name"], row["year"]) for row in kept)
     repeated = [" ".join(key) for key, count in fields.items() if count > 1]
@@ -278,9 +297,10 @@ def rekey_run(
     rekeyed_<linkage> folder, and report what every site id becomes. `from_dir` is a run seeded from
     the consolidation the file's ids are from, where the run's own folder doesn't hold it (batch 1's).
 
-    A dry run writes only the report, and where the run has no accepted_values.csv yet, covers every
-    site in its found_values.csv. A re-key that stops writes only the report too, and removes the copy
-    an earlier re-key wrote, which would look current beside it.
+    A dry run writes only the report, and where the run has no accepted values yet, covers every site
+    in its found_values.csv. A re-key that stops writes only the report too. The copy an earlier re-key
+    wrote is removed first, as it would look current beside either. An accepted_values.csv that is only
+    its header row, which accept-reviews and arbitrate write where nothing loads, gives a copy that is too.
     """
     run_dir = Path(run_dir)
     old, new = read_consolidation(from_dir or run_dir), read_consolidation(to_dir)
@@ -289,23 +309,24 @@ def rekey_run(
     accepted_path, found_path = run_dir / ACCEPTED_VALUES_FILE, run_dir / FOUND_VALUES_FILE
     values = _read_csv(accepted_path) if accepted_path.is_file() else []
     found = _read_csv(found_path) if found_path.is_file() else []
-    if not values and not (dry_run and found):
-        raise RelabelError(f"No values in {accepted_path}: run accept-reviews first.")
+    if not accepted_path.is_file() and not (dry_run and found):
+        raise RelabelError(f"No {accepted_path}: run accept-reviews first.")
     unknown = {site_id: new_id for site_id, new_id in (overrides or {}).items() if new_id not in new.sites}
     if unknown:
         raise RelabelError(f"Overrides name sites that aren't in {to_dir}'s seed: {unknown}")
 
-    rekeyed = rekey_ids((row["site_id"] for row in values or found), old, new, overrides)
     out_dir = run_dir / f"rekeyed_{new.linkage_run_id[:8]}"
+    copy = out_dir / ACCEPTED_VALUES_FILE
+    if not dry_run:
+        copy.unlink(missing_ok=True)
+    covered = values or (found if dry_run else [])
+    rekeyed = rekey_ids((row["site_id"] for row in covered), old, new, overrides)
     result = RekeyResult(rekeyed, [], None, [], out_dir / REPORT_NAME)
-    if values and not result.stopped:
+    if accepted_path.is_file() and (values or not dry_run) and not result.stopped:
         result.values, result.set_aside = rekey_values(values, rekeyed, new.sites, found)
     result.report_rows = _report_rows(result, Counter(row["site_id"] for row in values), old, new)
     write_csv_records(result.report, result.report_rows, REPORT_HEADERS)
-    copy = out_dir / ACCEPTED_VALUES_FILE
-    if result.stopped and not dry_run:
-        copy.unlink(missing_ok=True)
-    elif result.values is not None and not dry_run:
+    if result.values is not None and not dry_run:
         write_csv_records(copy, result.values, ACCEPTED_VALUES_HEADERS)
         result.written = copy
     return result
@@ -319,6 +340,7 @@ def _report_rows(result: RekeyResult, counts: Counter, old: Consolidation, new: 
         against = "the same" if row["_same"] else kept["value"]
         set_aside[row["_old_id"]].append(
             f"{row['attribute_name']} {row['value']} ({row['year']}), kept {against} from {kept['_old_id']}"
+            + (", tied on tier and date: check" if row["_tied"] else "")
         )
     rows = []
     for entry in result.rekeyed.values():

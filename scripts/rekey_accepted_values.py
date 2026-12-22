@@ -59,8 +59,11 @@ def main() -> int:
         return 1
 
     entries = result.rekeyed.values()
+    if not entries:
+        print("No values load yet: accepted_values.csv is only its header row, so the copy is too.")
     outcomes = Counter(entry.outcome for entry in entries)
-    print(f"{len(entries):,} site ids: " + ", ".join(f"{count:,} {outcome}" for outcome, count in outcomes.most_common()))
+    if entries:
+        print(f"{len(entries):,} site ids: " + ", ".join(f"{count:,} {outcome}" for outcome, count in outcomes.most_common()))
     decided = Counter(entry.decided_by for entry in entries if entry.outcome == SPLIT)
     if decided:
         print("Splits go to the piece that: " + ", ".join(f"{reason} ({count})" for reason, count in decided.most_common()))
@@ -83,6 +86,9 @@ def main() -> int:
             f"{len(result.set_aside)} set aside where merged sites both had one, "
             f"{sum(not row['_same'] for row in result.set_aside)} of them a different value"
         )
+        tied = sum(row["_tied"] for row in result.set_aside)
+        if tied:
+            print(f"!! {tied} of those tied with the value kept on tier and date: check them in the report's values_set_aside")
     print(f"Report: {result.report}")
     if result.stopped:
         print(f"Stopped: nothing re-keyed until --overrides says which site these {len(result.stopped)} are:")

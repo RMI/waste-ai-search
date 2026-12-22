@@ -226,6 +226,51 @@ def test_merged_sites_load_one_value_each_picked_as_accept_reviews_picks(tmp_pat
     assert sum(not row["_same"] for row in result.set_aside) == 2
 
 
+def merged_pair(tmp_path, values, found=()):
+    """7071 and 10202 become one site. Both files list 10202 last by number, first as text."""
+    old = {"7071": (site("7071", "Ecija"), [(EPRTR, "A")]), "10202": (site("10202", "Ecija II"), [(EPRTR, "B")])}
+    new = {"7071": (site("7071", "Ecija"), [(EPRTR, "A"), (EPRTR, "B")])}
+    return make(tmp_path, old, new, values, found)
+
+
+def test_a_tie_between_merged_sites_goes_by_found_values_order_and_is_marked(tmp_path):
+    """accept-reviews settles a tie by found_values.csv's order, and accepted_values.csv has another:
+    found_values.csv lists site 10202 before 7071. 7071's value was moved to 2024 by an SME, so no
+    found row has its year."""
+    values = [
+        accepted("7071", "operator", "Ayuntamiento", "2024"), accepted("7071", "owner", "Diputación", "2024"),
+        accepted("10202", "operator", "Mancomunidad", "2024"), accepted("10202", "owner", "Diputación", "2024"),
+    ]
+    found = [
+        {"review_id": f"WAIREV-{site_id}-abc", "attribute_name": attribute, "year": year, "value_date": year, "loaded": "yes"}
+        for site_id, year in (("10202", "2024"), ("7071", "2019")) for attribute in ("operator", "owner")
+    ]
+    run_dir, to = merged_pair(tmp_path, values, found)
+    result = rekey_run(run_dir, to)
+    assert [(row["attribute_name"], row["value"]) for row in read(result.written)] == [
+        ("operator", "Mancomunidad"), ("owner", "Diputación"),
+    ]
+    report = {row["old_site_id"]: row["values_set_aside"] for row in read(result.report)}
+    assert report == {"10202": "", "7071": (
+        "operator Ayuntamiento (2024), kept Mancomunidad from 10202, tied on tier and date: check; "
+        "owner Diputación (2024), kept the same from 10202"
+    )}
+
+
+def test_batch_1s_merged_values_go_by_year_and_a_tie_is_marked(tmp_path):
+    """Batch 1 has no found_values.csv to say which of two 2024 values is newer, so the pick is marked.
+    One a year newer isn't a tie."""
+    run_dir, to = merged_pair(tmp_path, [
+        accepted("7071", "operator", "Ayuntamiento", "2024"), accepted("7071", "owner", "Old owner", "2023"),
+        accepted("10202", "operator", "Mancomunidad", "2024"), accepted("10202", "owner", "New owner", "2024"),
+    ])
+    result = rekey_run(run_dir, to)
+    assert {row["attribute_name"]: row["value"] for row in read(result.written)} == {
+        "operator": "Ayuntamiento", "owner": "New owner",
+    }
+    assert {row["attribute_name"]: row["_tied"] for row in result.set_aside} == {"operator": True, "owner": False}
+
+
 # --- the run's files -----------------------------------------------------------------------------
 def test_a_dry_run_before_review_covers_every_site_searched_and_writes_only_the_report(tmp_path):
     sites = {"7": (site("7", "A"), [(EPRTR, "A")]), "8": (site("8", "B"), [(EPRTR, "B")])}
@@ -235,6 +280,26 @@ def test_a_dry_run_before_review_covers_every_site_searched_and_writes_only_the_
     assert [path.name for path in (run_dir / OUT).iterdir()] == [REPORT_NAME]
     with pytest.raises(RelabelError, match="run accept-reviews first"):
         rekey_run(run_dir, to)
+
+
+def test_a_run_whose_values_no_longer_load_leaves_no_earlier_copy(tmp_path):
+    """accept-reviews and arbitrate empty accepted_values.csv to its header row where nothing loads. An
+    earlier re-key's copy would still hand ingestion the values that were withdrawn."""
+    sites = {"7": (site("7", "A"), [(EPRTR, "A")])}
+    run_dir, to = make(tmp_path, sites, sites, [accepted("7")], found=[{"site_id": "7", "loaded": ""}])
+    copy = rekey_run(run_dir, to).written
+    assert len(read(copy)) == 1
+
+    write_csv_records(run_dir / ACCEPTED_VALUES_FILE, [], ACCEPTED_VALUES_HEADERS)
+    assert sorted(rekey_run(run_dir, to, dry_run=True).rekeyed) == ["7"]
+    assert len(read(copy)) == 1
+    result = rekey_run(run_dir, to)
+    assert (result.written, result.values, result.rekeyed) == (copy, [], {})
+    assert copy.read_text().strip().split(",") == ACCEPTED_VALUES_HEADERS
+
+    script = Path(__file__).parents[1] / "scripts" / "rekey_accepted_values.py"
+    done = subprocess.run([sys.executable, str(script), str(run_dir), "--to", str(to)], capture_output=True, text=True)
+    assert done.returncode == 0 and "No values load yet" in done.stdout
 
 
 def test_ids_already_in_the_new_consolidation_are_refused(tmp_path):

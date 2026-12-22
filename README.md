@@ -1996,7 +1996,8 @@ uv run python scripts/rekey_accepted_values.py outputs/runs/batch4 --to outputs/
 - It writes `outputs/runs/batch4/rekeyed_84b354aa/accepted_values.csv`, **the file to hand to ingestion**
   (as `DATA_DIR/ai_search/batch4/accepted_values.csv`), and `rekey_report.csv` beside it, with what every id
   became.
-- Run it again whenever `accept-reviews` runs again, or consolidation is rebuilt again.
+- Run it again whenever `accept-reviews` runs again, or consolidation is rebuilt again. If nothing loads any
+  more, the copy becomes a header row too.
 - Nothing else changes: not the run's own files, nor the SMEs' workbook, whose decisions are read back by
   the ids it was made with. `review_id` keeps the old id inside it, as it points into them.
 - `--dry-run` writes only the report. Before `accept-reviews` has run, it covers every site searched.
@@ -2010,7 +2011,7 @@ uv run python scripts/rekey_accepted_values.py outputs/runs/batch4 --to outputs/
 |---|---|
 | On one site | Its values go there |
 | On several sites (split) | Its values go to one piece, never to two, which would count one landfill twice. That is the piece whose record gave the name and point the agent searched for. If several do: the one that kept the id, else has the same name, else is nearest by more than 50 m |
-| On a site another of the run's ids also becomes (merged) | Where both have a value for one attribute and year, one loads, picked as `accept-reviews` picks: best tier, then newest, then most sources. The report lists the others |
+| On a site another of the run's ids also becomes (merged) | Where both have a value for one attribute and year, one loads, picked as `accept-reviews` picks: best tier, then newest, then most sources, then `found_values.csv`'s order. The report lists the others, and marks a different value that tied on tier and date, for you to check. Batch 1 has no `found_values.csv`, so its values are compared by year only |
 | Linked nowhere, or a split nothing above settles | **Stops**, and only the report is written, until `--overrides` names a CSV of `old_site_id,new_site_id` |
 
 precise_v1 splits more sites than legacy_replica_v1 did, which joined any two sources' nearest records
